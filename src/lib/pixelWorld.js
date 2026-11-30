@@ -142,16 +142,16 @@ const limbF = (c, x0, y0, x1, y1, w, col) => { c.lineCap = 'round'; c.strokeStyl
 
 function paintPerson(api, kind, st) {
   const { part, A, apx } = api; const her = kind === 'her'; const P = her ? HER : HIM;
-  const walking = st.pose === 'walk'; const side = !!st.side;                            // 一律畫正面（側身的畫法保留，但舞台不再使用）
+  const walking = st.pose === 'walk'; const side = walking || !!st.side; const hside = false;      // 身體：走路、面對面時轉成側身；頭：一律正面
   const ph = walking ? (st.frame / 8) * TAU : 0; const sw = walking ? Math.sin(ph) : 0;
   const jump = st.pose === 'jump'; const tired = st.mood === 'over' && !jump;
   const bob = walking ? -Math.abs(Math.cos(ph)) * 1.7 : st.frame === 1 && !jump ? 1.7 : 0;      // 走路一上一下、站著時呼吸
-  const hipY = -14; const shY = -29 + bob; const hx = side ? 2.2 : 0.6; const hy = shY - 16.3;
-  const sx = side ? 3 : 0;                                                                // 側身時五官往前移 3 格
+  const hipY = -14; const shY = -29 + bob; const hx = 0.6; const hy = shY - 16.3;
+  const sx = 0;                                                                // 側身時五官往前移 3 格
   const lens = 'rgba(255,255,255,0.3)';
 
   // 女生後面的長髮：側身時整片往後垂，前面不留
-  if (her) part((c) => { const o = side ? -3.4 : 0; const f = side ? -9 : 0; c.fillStyle = P.hair; c.beginPath(); c.moveTo(hx - 17 + o, hy - 6); c.bezierCurveTo(hx - 21 + o, hy + 6, hx - 20 + o, hy + 19, hx - 15.5 + o, hy + 25.5); c.quadraticCurveTo(hx - 2 + o, hy + 28.5, hx + 12.5 + f, hy + 25.5); c.bezierCurveTo(hx + 18.5 + f, hy + 19, hx + 20.5 + o, hy + 6, hx + 17, hy - 6); c.closePath(); c.fill(); }, P.hairLine, 2);
+  if (her) part((c) => { const o = 0; const f = 0; c.fillStyle = P.hair; c.beginPath(); c.moveTo(hx - 17 + o, hy - 6); c.bezierCurveTo(hx - 21 + o, hy + 6, hx - 20 + o, hy + 19, hx - 15.5 + o, hy + 25.5); c.quadraticCurveTo(hx - 2 + o, hy + 28.5, hx + 12.5 + f, hy + 25.5); c.bezierCurveTo(hx + 18.5 + f, hy + 19, hx + 20.5 + o, hy + 6, hx + 17, hy - 6); c.closePath(); c.fill(); }, P.hairLine, 2);
 
   const arm = (ax0, sy, ang) => {
     const len = 10.6; const ex = ax0 + Math.sin(ang) * len; const ey = sy + Math.cos(ang) * len; const sl = her ? 4.4 : 6.2;
@@ -182,28 +182,28 @@ function paintPerson(api, kind, st) {
   const wf = arm(side ? 1.8 : 7.6, shY + 3.2, jump ? 2.5 : -sw * (side ? 0.62 : 0.22) + 0.06);                                      // 前面那隻手
   if (!her) { const [ax, ay] = A(wf[0], wf[1]); apx(ax - 1, ay, P.watch, 3, 1); }                                    // 手錶
 
-  if (!her && !side) part((c) => { c.fillStyle = P.skin; c.beginPath(); c.arc(hx - 15.8, hy + 3.6, 3, 0, TAU); c.fill(); }, P.skinLine, 2);
+  if (!her) part((c) => { c.fillStyle = P.skin; c.beginPath(); c.arc(hx - 15.8, hy + 3.6, 3, 0, TAU); c.fill(); }, P.skinLine, 2);
   part((c) => { c.fillStyle = P.skin; c.beginPath(); c.ellipse(hx, hy, 16.4, 15, 0, 0, TAU); c.fill(); c.save(); c.clip(); c.fillStyle = P.skinSh; c.beginPath(); c.ellipse(hx - 1, hy + 22.6, 18, 9, 0, 0, TAU); c.fill(); c.restore(); }, P.skinLine, 3);
 
   // 臉：一格一格放。側身時靠外的那隻眼睛與鏡框窄一格（有遠近）
-  const [bx0, ey0] = A(hx - 5.4, hy + 3); const lx0 = bx0 + sx; const rx0 = lx0 + (side ? 6 : 7);
-  const eyes = [[lx0, 2], [rx0, side ? 1 : 2]];
+  const [bx0, ey0] = A(hx - 5.4, hy + 3); const lx0 = bx0 + sx; const rx0 = lx0 + (hside ? 6 : 7);
+  const eyes = [[lx0, 2], [rx0, hside ? 1 : 2]];
   eyes.forEach(([ex, ew]) => {
     if (her) apx(ex - 1, ey0 - 2, lens, ew + 2, 4); else apx(ex - 1, ey0 - 1, lens, ew + 2, 3);                      // 鏡片
     if (st.blink || tired) { apx(ex, ey0, P.eye, ew, 1); return; }
     if (her) { apx(ex, ey0 - 2, P.eye, ew, 4); apx(ex, ey0 - 1, '#ffffff'); apx(ex, ey0 + 1, P.iris, ew, 1); }
     else { apx(ex, ey0 - 1, P.eye, ew, 3); apx(ex, ey0 - 1, '#ffffff'); if (ew > 1) apx(ex + 1, ey0 + 1, P.iris); }
   });
-  { const by = A(0, hy + 7.6)[1]; apx(lx0 - 3, by + 1, P.blush, 2, 1); if (!side) apx(rx0 + 3, by + 1, P.blush, 2, 1); }
+  { const by = A(0, hy + 7.6)[1]; apx(lx0 - 3, by + 1, P.blush, 2, 1); if (!hside) apx(rx0 + 3, by + 1, P.blush, 2, 1); }
   { const mx = lx0 + 4; const my = A(0, hy + 9.6)[1]; if (jump) apx(mx, my, P.mouth, 2, 2); else if (tired) apx(mx - 1, my + 1, P.mouth, 3, 1); else { apx(mx, my + 1, P.mouth, 2, 1); apx(mx - 1, my, P.mouth); apx(mx + 2, my, P.mouth); } }
 
   if (her) {
-    const fo = side ? 5.2 : 0; const fr = Math.min(fo, 3.8);                              // 側身時頭髮的開口跟著臉往前移：後面的頭髮變多、前面只剩一綹
+    const fo = hside ? 5.2 : 0; const fr = Math.min(fo, 3.8);                              // 側身時頭髮的開口跟著臉往前移：後面的頭髮變多、前面只剩一綹
     part((c) => {
       c.fillStyle = P.hair; c.beginPath();
       c.moveTo(hx - 19.2, hy + 20); c.bezierCurveTo(hx - 21.6, hy + 8, hx - 21.4, hy - 2, hx - 20.4, hy - 7);
       c.bezierCurveTo(hx - 20, hy - 17.6, hx - 11, hy - 21.6, hx, hy - 21.2); c.bezierCurveTo(hx + 11, hy - 21.6, hx + 20.4, hy - 17.6, hx + 20.4, hy - 7);
-      if (side) { c.bezierCurveTo(hx + 21, hy - 3, hx + 20.6, hy + 2, hx + 19.6, hy + 7); c.lineTo(hx + 17.6, hy + 6); }
+      if (hside) { c.bezierCurveTo(hx + 21, hy - 3, hx + 20.6, hy + 2, hx + 19.6, hy + 7); c.lineTo(hx + 17.6, hy + 6); }
       else { c.bezierCurveTo(hx + 21.4, hy - 2, hx + 21.2, hy + 8, hx + 19, hy + 20); c.quadraticCurveTo(hx + 16, hy + 23.6, hx + 12.6, hy + 21.6); c.lineTo(hx + 15, hy + 7); }
       c.quadraticCurveTo(hx + 14.4 + fr, hy - 7.4, hx + 1.6 + fo, hy - 14);
       c.quadraticCurveTo(hx - 12.8 + fo, hy - 7.8, hx - 15.2 + fo, hy + 7); c.lineTo(hx - 13 + fo, hy + 21.6); c.quadraticCurveTo(hx - 16.4, hy + 23.6, hx - 19.2, hy + 20); c.closePath(); c.fill();
@@ -212,21 +212,21 @@ function paintPerson(api, kind, st) {
       c.beginPath(); c.moveTo(hx + 5.4 + fo * 0.5, hy - 16.4); c.quadraticCurveTo(hx + 11.6 + fo * 0.4, hy - 14.6, hx + 15.4, hy - 8.6); c.stroke();
     }, P.hairLine, 3);
     eyes.forEach(([ex, ew]) => { const x0 = ex - 2; const y0 = ey0 - 3; const fw = ew + 4; apx(x0 + 1, y0, P.frame, fw - 2, 1); apx(x0 + 1, y0 + 5, P.frame, fw - 2, 1); apx(x0, y0 + 1, P.frame, 1, 4); apx(x0 + fw - 1, y0 + 1, P.frame, 1, 4); });
-    if (side) apx(lx0 - 5, ey0 - 1, P.frame, 3, 1); else apx(lx0 - 4, ey0 - 1, P.frame, 2, 1);
+    if (hside) apx(lx0 - 5, ey0 - 1, P.frame, 3, 1); else apx(lx0 - 4, ey0 - 1, P.frame, 2, 1);
   } else {
     part((c) => {
       c.fillStyle = P.hair; c.beginPath();
       c.moveTo(hx - 17, hy + 3.4); c.bezierCurveTo(hx - 20.6, hy - 12, hx - 12.4, hy - 22, hx + 0.4, hy - 21.6); c.bezierCurveTo(hx + 12.6, hy - 21.6, hx + 20, hy - 12, hx + 16.8, hy + 2);
       c.lineTo(hx + 14.6, hy - 2.4); c.lineTo(hx + 10.2, hy - 0.8); c.lineTo(hx + 5.2, hy - 2.6); c.lineTo(hx + 0.6, hy - 1); c.lineTo(hx - 4.4, hy - 2.6); c.lineTo(hx - 9.4, hy - 1); c.lineTo(hx - 13.6, hy - 2.6); c.lineTo(hx - 14.8, hy + 2.4); c.closePath(); c.fill();
       // 側身：後腦勺的頭髮一路蓋到脖子
-      if (side) { c.beginPath(); c.moveTo(hx - 18, hy - 6); c.bezierCurveTo(hx - 19.6, hy + 3, hx - 17.8, hy + 10.4, hx - 13, hy + 13); c.lineTo(hx - 8.4, hy + 10.8); c.quadraticCurveTo(hx - 6.4, hy + 3, hx - 9, hy - 4); c.closePath(); c.fill(); }
+      if (hside) { c.beginPath(); c.moveTo(hx - 18, hy - 6); c.bezierCurveTo(hx - 19.6, hy + 3, hx - 17.8, hy + 10.4, hx - 13, hy + 13); c.lineTo(hx - 8.4, hy + 10.8); c.quadraticCurveTo(hx - 6.4, hy + 3, hx - 9, hy - 4); c.closePath(); c.fill(); }
       c.strokeStyle = P.hairHi; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(hx - 10.6, hy - 13.6); c.quadraticCurveTo(hx - 3, hy - 17.8, hx + 6, hy - 15.6); c.stroke();
     }, P.hairLine, 3);
-    if (side) part((c) => { c.fillStyle = P.skin; c.beginPath(); c.ellipse(hx - 8.2, hy + 5, 2.6, 3.1, 0, 0, TAU); c.fill(); }, P.skinLine, 2);      // 側身看得到耳朵
+    if (hside) part((c) => { c.fillStyle = P.skin; c.beginPath(); c.ellipse(hx - 8.2, hy + 5, 2.6, 3.1, 0, 0, TAU); c.fill(); }, P.skinLine, 2);      // 側身看得到耳朵
     { const [fx, fy] = A(hx - 9.4, hy - 2.4); [0, 5, 10, 15].forEach((dx, i) => apx(fx + dx, fy - 4 + (i % 2), P.hairHi, 1, 3)); [3, 8, 13].forEach((dx) => apx(fx + dx, fy + 1, P.skin, 1, 1)); }
     // 黑框眼鏡：方框，框比女生的粗、顏色深
     eyes.forEach(([ex, ew]) => { const x0 = ex - 2; const y0 = ey0 - 2; const fw = ew + 4; apx(x0, y0, P.frame, fw, 1); apx(x0, y0 + 1, P.frame, 1, 3); apx(x0 + fw - 1, y0 + 1, P.frame, 1, 3); apx(x0, y0 + 4, P.frame, fw, 1); });
-    if (side) apx(lx0 - 5, ey0 - 1, P.frame, 3, 1); else apx(lx0 - 4, ey0 - 2, P.frame, 2, 1);
+    if (hside) apx(lx0 - 5, ey0 - 1, P.frame, 3, 1); else apx(lx0 - 4, ey0 - 2, P.frame, 2, 1);
   }
   if (tired) { const [tx, ty] = A(hx + 18, hy - 8); apx(tx, ty, '#7cc3ee'); apx(tx - 1, ty + 1, '#7cc3ee', 3, 2); apx(tx, ty + 3, '#7cc3ee'); apx(tx - 1, ty + 1, '#d8f0ff'); }
 }
@@ -343,6 +343,9 @@ function paintBubble(api, kind) {
     else if (kind === 'bang') { c.fillStyle = '#ee5a52'; c.fillRect(-2, -6.6, 4, 7.8); c.fillRect(-2, 2.8, 4, 3.4); }
     else if (kind === 'matcha') { c.fillStyle = '#4a3a32'; c.beginPath(); c.moveTo(-6.6, -2.4); c.lineTo(6.6, -2.4); c.quadraticCurveTo(6.2, 5.6, 2.8, 6); c.lineTo(-2.8, 6); c.quadraticCurveTo(-6.2, 5.6, -6.6, -2.4); c.fill(); c.fillStyle = '#8fb04f'; c.beginPath(); c.ellipse(0, -2.6, 5.6, 2, 0, 0, TAU); c.fill(); }
     else if (kind === 'dango') { c.fillStyle = '#9a6a4a'; c.fillRect(-0.8, -7.4, 1.6, 14.4); [['#f4a6b0', -4.6], ['#f3dfb8', 0], ['#a9c65f', 4.6]].forEach(([col, y]) => { c.fillStyle = col; c.beginPath(); c.arc(0, y - 1, 2.8, 0, TAU); c.fill(); }); }
+    else if (kind === 'anger') { c.strokeStyle = '#e0483c'; c.lineWidth = 2.2; c.lineCap = 'round'; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx2, sy2]) => { c.beginPath(); c.moveTo(sx2 * 1.4, sy2 * 5.2); c.quadraticCurveTo(sx2 * 1.4, sy2 * 1.4, sx2 * 5.2, sy2 * 1.4); c.stroke(); }); }
+    else if (kind === 'stock') { c.strokeStyle = '#4f9a5a'; c.lineWidth = 2; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(-6.4, 4); c.lineTo(-2.4, -0.4); c.lineTo(0.6, 2.2); c.lineTo(5.6, -4.4); c.stroke(); c.fillStyle = '#4f9a5a'; c.beginPath(); c.moveTo(6.8, -6); c.lineTo(6.8, -1.6); c.lineTo(2.6, -5.6); c.closePath(); c.fill(); }
+    else if (kind === 'cash') { c.fillStyle = '#8cc078'; c.fillRect(-7, -4.4, 14, 8.8); c.fillStyle = '#5f9a52'; c.fillRect(-7, -4.4, 14, 1.6); c.fillRect(-7, 2.8, 14, 1.6); c.fillStyle = '#e8f4d8'; c.beginPath(); c.arc(0, 0, 2.6, 0, TAU); c.fill(); }
     else if (kind === 'coin') { c.fillStyle = '#d9b46a'; c.beginPath(); c.arc(0, 0, 5.6, 0, TAU); c.fill(); c.fillStyle = '#8a6a22'; c.fillRect(-0.9, -3, 1.8, 6); }
   }, '#5b4338', 6);
 }
@@ -644,7 +647,8 @@ function makeWorld(canvas) {
 
 // ════════════════════════════════════════════════════════════════════════
 // 舞台：導覽列上方的那一片像素苔地，兩個人與貓在上面生活。
-// 自己逛、停下來發呆（正面）；走路與面對面時是側身，看得出往哪邊；兩個人走近會互看；
+// 自己逛、停下來發呆；走路與面對面時身體轉向（頭一律正面）；兩個人走近會互看；
+// 發呆時會看一下手機的股票、數數鈔票；男生偶爾輕敲女生的頭，她生氣追他跑；貓偶爾玩球，玩一陣子球就不見；
 // 右邊有一個茶席（朱紅的傘、紅布長凳、抹茶與糰子），人偶爾會走過去喝一碗抹茶或吃糰子；
 // 貓會跟人、坐下、睡覺。點一下會跳。
 // 和風景一樣依時間上色、再用紙色刷淡；角色刷得比地面少一點，才看得出是誰。
@@ -659,7 +663,7 @@ function makeStage(canvas, footGap = 82) {          // footGap：腳底離畫布
   const mk = (kind, x) => ({ kind, isCat: kind === 'cat', x, dir: 1, state: 'idle', timer: rnd(0.5, 1.8), tx: x, walkT: 0, y: 0, vy: 0, emote: null, blinkT: rnd(1, 4), blink: 0, pose: 'stand', mood: 'ok', ph: rnd(0, 2), sideT: 0, want: null });
   const him = mk('him', 70); const her = mk('her', 210); const cat = mk('cat', 140);
   const actors = [him, her, cat];
-  let meetCool = 4; let teaCool = 9; let coins = []; let fog = ''; let fogN = 0;
+  let meetCool = 4; let teaCool = 9; let bonkCool = 15; let ball = null; let coins = []; let fog = ''; let fogN = 0;
   const SHADOW = 'rgba(40, 60, 34, 0.26)';
   const top = (x) => 70 + 6 * Math.sin(x / 62 + 1) + 3 * Math.sin(x / 23 + 2);
   const say = (a, kind, dur = 1.9, delay = 0) => { a.emote = { kind, t: -delay, dur }; };
@@ -693,33 +697,56 @@ function makeStage(canvas, footGap = 82) {          // footGap：腳底離畫布
   }
 
   function update(dt) {
-    meetCool -= dt; teaCool -= dt;
+    meetCool -= dt; teaCool -= dt; bonkCool -= dt;
+    // 球：會滾、會彈、慢慢停下；時間到就不見
+    if (ball) { ball.vy += 420 * dt; ball.y = Math.min(0, ball.y + ball.vy * dt); if (ball.y === 0) ball.vy = Math.abs(ball.vy) > 40 ? -Math.abs(ball.vy) * 0.4 : 0; ball.x += ball.vx * dt; ball.vx *= 1 - 1.6 * dt; if (ball.x < 14 || ball.x > W - 70) { ball.vx = -ball.vx; ball.x = clamp(ball.x, 14, W - 70); } ball.life -= dt; if (ball.life <= 0) ball = null; }
     actors.forEach((a) => {
       if (a.vy !== 0 || a.y < 0) { a.vy += 620 * dt; a.y += a.vy * dt; if (a.y >= 0) { a.y = 0; a.vy = 0; } }
       a.blinkT -= dt; if (a.blinkT <= 0) { a.blink = 0.13; a.blinkT = rnd(2, 5); } if (a.blink > 0) a.blink -= dt;
       if (a.sideT > 0) a.sideT -= dt;
       if (a.emote) { a.emote.t += dt; if (a.emote.t > a.emote.dur) a.emote = null; }
+      if (a.state === 'play') {
+        if (!ball) { a.state = 'sit'; a.pose = 'sit'; a.timer = rnd(3, 5); a.moving = false; return; }
+        const gap = ball.x - a.x;
+        if (Math.abs(gap) > 13) { a.dir = gap > 0 ? 1 : -1; a.x += a.dir * 38 * dt; a.moving = true; a.walkT += dt; a.pose = 'walk'; }
+        else { a.moving = false; a.pose = 'stand'; if (Math.abs(ball.vx) < 10 && ball.y >= 0 && a.y === 0) { ball.vx = (Math.random() < 0.5 ? -1 : 1) * rnd(70, 120); ball.vy = -rnd(60, 110); a.vy = -80; } }
+        return;
+      }
       if (a.state === 'walk') {
-        const speed = a.isCat ? 32 : 22;
+        const speed = (a.isCat ? 32 : 22) * (a.fast ? 1.9 : 1);
         a.x += a.dir * speed * dt; a.walkT += dt;
         if ((a.dir > 0 && a.x >= a.tx) || (a.dir < 0 && a.x <= a.tx)) {
-          a.x = a.tx; a.walkT = 0;
+          a.x = a.tx; a.walkT = 0; a.fast = false;
           if (a.isCat) { const k = Math.random(); if (k < 0.5) { a.state = 'sit'; a.pose = 'sit'; a.timer = rnd(3, 6.5); } else if (k < 0.72) { a.state = 'sleep'; a.pose = 'sleep'; a.timer = rnd(6, 10); say(a, 'zzz', 5.5, 0.7); } else { a.state = 'idle'; a.pose = 'stand'; a.timer = rnd(0.6, 1.8); } }
+          else if (a.want === 'bonk') {
+            a.want = null; a.state = 'idle'; a.pose = 'stand'; a.dir = her.x > a.x ? 1 : -1; a.vy = -110; a.timer = 0.5;     // 跳起來輕敲一下
+            her.dir = -a.dir; her.sideT = 1.2; her.state = 'idle'; her.pose = 'stand'; her.vy = -70; say(her, 'anger', 2.4, 0.15);
+            her.timer = 1.1; her.chase = a; a.runAway = true; say(a, 'note', 1.3, 0.35);
+          }
           else if (a.want) { a.state = 'idle'; a.pose = 'stand'; a.dir = 1; a.sideT = 3.4; a.timer = 3.6; say(a, a.want, 2.8, 0.3); a.want = null; }      // 走到茶席：面向茶席，來一碗
           else { a.state = 'idle'; a.pose = 'stand'; a.timer = rnd(1.2, 3.6); }
         }
       } else {
         a.timer -= dt;
         if (a.timer <= 0) {
-          if (a.isCat) { const p = Math.random() < 0.66 ? (Math.random() < 0.5 ? him : her) : null; goto(a, p ? p.x + (Math.random() < 0.5 ? -34 : 36) : rnd(30, W - 40)); }
-          else if (teaCool <= 0 && Math.random() < 0.5) { teaCool = rnd(20, 34); goto(a, stallX - 40 - (a === her ? 0 : 6)); a.want = Math.random() < 0.6 ? 'matcha' : 'dango'; }
-          else goto(a, rnd(30, W - 104));
+          if (a.isCat) {
+            if (!ball && Math.random() < 0.3) { a.state = 'play'; ball = { x: clamp(a.x + a.dir * 34, 20, W - 90), y: -12, vx: a.dir * 60, vy: -40, life: rnd(8, 12) }; }
+            else { const p = Math.random() < 0.66 ? (Math.random() < 0.5 ? him : her) : null; goto(a, p ? p.x + (Math.random() < 0.5 ? -34 : 36) : rnd(30, W - 40)); }
+          } else {
+            const r = Math.random(); a.act = null;
+            if (a.chase) { const tg = a.chase; a.chase = null; a.fast = true; goto(a, tg.tx - Math.sign(tg.tx - a.x || 1) * 34); say(a, 'anger', 1.6); }
+            else if (a.runAway) { a.runAway = false; a.fast = true; goto(a, her.x > W / 2 ? rnd(30, W * 0.3) : rnd(W * 0.55, W - 104)); say(a, 'sweat', 1.6, 0.2); }
+            else if (a === him && bonkCool <= 0 && r < 0.4 && her.state !== 'walk' && her.y === 0 && !her.want) { bonkCool = rnd(40, 70); a.want = 'bonk'; goto(a, clamp(her.x + (her.x > W / 2 ? -30 : 30), 30, W - 104)); }
+            else if (teaCool <= 0 && r < 0.45) { teaCool = rnd(20, 34); goto(a, stallX - 40 - (a === her ? 0 : 6)); a.want = Math.random() < 0.6 ? 'matcha' : 'dango'; }
+            else if (r < 0.72) { a.state = 'act'; a.pose = 'stand'; a.sideT = 0; a.act = Math.random() < 0.55 ? 'phone' : 'cash'; a.timer = rnd(4.5, 7); say(a, a.act === 'phone' ? 'stock' : 'cash', a.timer - 0.6, 0.5); }
+            else goto(a, rnd(30, W - 104));
+          }
         }
       }
     });
     // 兩個人靠近：停下來面對面
     const d = Math.abs(him.x - her.x);
-    if (meetCool <= 0 && d < 66 && d > 54 && him.y === 0 && her.y === 0 && !him.want && !her.want) {
+    if (meetCool <= 0 && d < 66 && d > 54 && him.y === 0 && her.y === 0 && !him.want && !her.want && !her.chase && !him.runAway && !him.act && !her.act) {
       meetCool = 16; [him, her].forEach((a) => { a.state = 'idle'; a.pose = 'stand'; a.timer = 2.8; a.walkT = 0; a.sideT = 2.8; });
       him.dir = her.x > him.x ? 1 : -1; her.dir = -him.dir; say(her, 'heart', 2.1); say(him, 'note', 1.9, 0.5);
     }
@@ -731,12 +758,12 @@ function makeStage(canvas, footGap = 82) {          // footGap：腳底離畫布
     const st = { pose: 'stand', frame: 0, blink: a.blink > 0, mood: a.mood, night: a.isCat && night > 0.5, side: false };
     if (a.isCat) {
       if (a.pose === 'sleep') { st.pose = 'sleep'; st.blink = false; st.frame = Math.floor(t * 0.7 + a.ph) % 2; } else if (a.pose === 'sit') { st.pose = 'sit'; st.frame = Math.floor(t * 0.9 + a.ph) % 2; }
-      else if (a.state === 'walk') { st.pose = 'walk'; st.frame = Math.floor(a.walkT * 11) % 8; st.blink = false; } else st.frame = Math.floor(t * 0.6 + a.ph) % 2 ? 2 : 0;
+      else if (a.state === 'walk' || a.moving) { st.pose = 'walk'; st.frame = Math.floor(a.walkT * 11) % 8; st.blink = false; } else st.frame = Math.floor(t * 0.6 + a.ph) % 2 ? 2 : 0;
       return getSprite('cat', st);
     }
     if (a.y < 0) { st.pose = 'jump'; st.blink = false; st.mood = 'ok'; }
     else if (a.state === 'walk') { st.pose = 'walk'; st.frame = Math.floor(a.walkT * 8.5) % 8; st.blink = false; }
-    else { st.frame = Math.floor(t * 1.1 + a.ph) % 2; }
+    else { st.frame = Math.floor(t * 1.1 + a.ph) % 2; st.side = a.sideT > 0; }
     return getSprite(a.kind, st);
   };
 
@@ -754,7 +781,18 @@ function makeStage(canvas, footGap = 82) {          // footGap：腳底離畫布
       const x0 = A(a.x) - (a.dir > 0 ? s.ox : s.w - 1 - s.ox); const y0 = A(fy + a.y) - s.oy;
       bx.drawImage(a.dir > 0 ? s.r : s.l, x0, y0);
       heads.push([a, y0]);
+      if (a.act && a.y === 0) {
+        const hx = A(a.x) + (a.dir > 0 ? 1 : -4); const hy = A(fy) - 17;
+        if (a.act === 'phone') { bx.fillStyle = '#2a2a30'; bx.fillRect(hx, hy, 3, 5); bx.fillStyle = Math.floor(t * 2) % 2 ? '#a8e0a0' : '#9fd3ff'; bx.fillRect(hx + 1, hy + 1, 1, 3); }
+        else { const fl = Math.floor(t * 4) % 2; bx.fillStyle = '#5f9a52'; bx.fillRect(hx - 1, hy + 1 - fl, 5, 3); bx.fillStyle = '#8cc078'; bx.fillRect(hx - 1, hy + 2 - fl, 5, 1); }
+      }
     });
+    if (ball && !(ball.life < 1 && Math.floor(ball.life * 12) % 2)) {
+      const x = A(ball.x); const y = A(foot + 3 + ball.y) - 3;
+      bx.fillStyle = '#8a3a30'; bx.fillRect(x, y - 1, 4, 6); bx.fillRect(x - 1, y, 6, 4);
+      bx.fillStyle = '#e86a5c'; bx.fillRect(x, y, 4, 4); bx.fillStyle = '#f4a39a'; bx.fillRect(x, y, 2, 1); bx.fillStyle = '#c44a3e'; bx.fillRect(x + 1, y + 2, 3, 1);
+      ctx.fillStyle = 'rgba(40, 60, 34, 0.22)'; ctx.fillRect(x - 1, A(foot + 3) + 1, 6, 1);
+    }
     coins.forEach((k) => { if (k.life < 0.2 && Math.floor(k.life * 30) % 2) return; const x = A(k.x); const y = A(k.y); const wide = Math.abs(Math.cos(k.life * 9)) > 0.5; bx.fillStyle = '#8a6a22'; bx.fillRect(x - (wide ? 2 : 1), y - 2, wide ? 5 : 3, 5); bx.fillStyle = '#d9b46a'; bx.fillRect(x - (wide ? 1 : 0), y - 1, wide ? 3 : 1, 3); bx.fillStyle = '#f3e0ac'; bx.fillRect(x - (wide ? 1 : 0), y - 1, 1, 1); });
     heads.forEach(([a, y0]) => { if (!a.emote || a.emote.t < 0) return; const b = getSprite('bubble', { pose: a.emote.kind, frame: 0 }); const pop = a.emote.t < 0.1 ? 2 : 0; const lift = a.isCat ? (a.pose === 'sleep' ? 7 : 2) : 3; bx.drawImage(b.r, A(a.x + a.dir * (a.isCat ? 12 : 3)) - b.ox, Math.max(0, y0 + lift - b.h + 4 + pop)); });
 
