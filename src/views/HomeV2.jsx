@@ -6,6 +6,7 @@ import { mealStatusFor, isNoSpend } from '../lib/meals';
 import { short } from '../lib/format';
 import { Money, Vessel, Segmented, StackTube } from '../components/glass';
 import { PersonDot, Section, LinkButton, Dot } from '../components/v2';
+import { PixelIcon, pixelIconFor } from '../components/pixelScene';
 
 const fmt = (n) => `$${Math.round(n).toLocaleString()}`;
 const PEOPLE = [
@@ -67,7 +68,7 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
   const daysLeft = isCurrentMonth ? daysInMonth - dayOfMonth + 1 : 0; // 含今天
   const perDay = daysLeft > 0 ? Math.max(0, flexLeft) / daysLeft : 0;
   const status = flexLeft < 0 ? 'over' : isCurrentMonth && pace > plan.flex ? 'warn' : 'ok';
-  const tone = { over: 'red', warn: 'amber', ok: 'emerald' }[status];
+  const tone = { over: 'red', warn: 'orange', ok: 'emerald' }[status];        // 抹茶→柿→朱
   const heroLen = Math.abs(Math.round(flexLeft)).toLocaleString().length + (flexLeft < 0 ? 1 : 0);
   const heroSize = heroLen <= 5 ? 'text-[54px]' : heroLen === 6 ? 'text-[46px]' : heroLen === 7 ? 'text-[40px]' : 'text-[34px]';
 
@@ -105,26 +106,29 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
 
   return (
     <div className="space-y-7 stagger">
+      {/* 最上面留一段給後面的像素風景（清水寺、三重塔、鹿） */}
+      <div className="h-[104px] !mt-0" aria-hidden="true" />
       {/* ── 本月還能花：大數字＋裝著「剩餘額度」的液體球 */}
-      <section className={`glass-card p-5 ${status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-amber' : ''}`}>
+      <section className={`glass-card p-5 ${status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-orange' : ''}`}>
         {/* 金繼：一道細細的金線，從左邊往上走，到液體球前面就淡掉（球是透明的，線不能穿過去） */}
         <svg className="vein" viewBox="0 0 340 220" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="vein-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#C9A45C" stopOpacity="0" /><stop offset="0.3" stopColor="#C9A45C" /><stop offset="0.72" stopColor="#8A6A22" /><stop offset="1" stopColor="#8A6A22" stopOpacity="0" />
+              <stop offset="0" stopColor="#D2B06A" stopOpacity="0" /><stop offset="0.3" stopColor="#D2B06A" /><stop offset="0.72" stopColor="#9A7426" /><stop offset="1" stopColor="#9A7426" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path pathLength="1" d="M0 154 C 36 142 64 164 104 150 S 168 120 198 130 S 210 126 216 122" />
         </svg>
         <div className="flex items-center justify-between">
-          <span className="eyebrow">{isCurrentMonth ? '本月還能花' : `${monthIdx + 1} 月彈性結餘`}</span>
+          <span className={`eyebrow ${flexLeft < 0 ? '!text-red-700' : ''}`}>{flexLeft < 0 ? (isCurrentMonth ? '本月已超支' : `${monthIdx + 1} 月超支`) : isCurrentMonth ? '本月還能花' : `${monthIdx + 1} 月彈性結餘`}</span>
           <button type="button" onClick={onOpenBudget} className="press text-xs font-semibold text-slate-500 flex items-center">每月額度 {fmt(plan.flex)}<ChevronRight className="w-3.5 h-3.5 -mr-1" strokeWidth={2.4} /></button>
         </div>
 
         <div className="flex items-center justify-between mt-3">
           <div className="min-w-0 flex-1">
-            <Money value={flexLeft} animate id={`home-left-${year}-${monthIdx}`} className={`${heroSize} leading-none tracking-[-0.035em] ${flexLeft < 0 ? 'text-red-700' : 'money-ink'}`} />
-            <div className={`mt-3.5 flex items-start gap-1.5 text-[13px] leading-snug font-semibold ${status === 'over' ? 'text-red-700' : status === 'warn' ? 'text-amber-800' : 'text-slate-600'}`}>
+            {/* 超支時不顯示負號：標題換成「本月已超支」，數字是朱色的正數 */}
+            <Money value={Math.abs(flexLeft)} animate id={`home-left-${year}-${monthIdx}`} className={`${heroSize} leading-none tracking-[-0.035em] ${flexLeft < 0 ? 'text-red-600' : 'money-ink'}`} />
+            <div className={`mt-3.5 flex items-start gap-1.5 text-[13px] leading-snug font-semibold ${status === 'over' ? 'text-red-700' : status === 'warn' ? 'text-orange-700' : 'text-slate-600'}`}>
               {createElement(status === 'ok' ? Sparkles : status === 'warn' ? TrendingUp : TriangleAlert, { className: `w-4 h-4 shrink-0 mt-px ${status === 'ok' ? 'text-emerald-600' : ''}`, strokeWidth: 2.3 })}
               <span>
                 {!isCurrentMonth ? (status === 'over' ? `這個月超出 ${fmt(-flexLeft)}` : `這個月用了額度的 ${Math.round((mb.flex / plan.flex) * 100)}%`)
@@ -135,12 +139,12 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
             </div>
           </div>
           <div className="shrink-0 ml-3 flex flex-col items-center">
-            <Vessel pct={leftPct} tone={tone} className="w-[104px] h-[104px]" mark={isCurrentMonth ? 1 - timePct / 100 : null}>
+            <Vessel pct={leftPct} tone={tone} size={104} mark={isCurrentMonth ? 1 - timePct / 100 : null}>
               <span className="font-num text-[25px] leading-none font-bold tracking-tight">{Math.round(leftPct * 100)}<span className="text-[13px] font-bold ml-px">%</span></span>
               <span className="text-[10px] font-bold opacity-80 mt-1">剩餘</span>
             </Vessel>
             {isCurrentMonth && (
-              <div className="mt-2 flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-500 whitespace-nowrap">
+              <div className="mt-3 flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-500 whitespace-nowrap">
                 <span className="w-3.5 border-t-[1.5px] border-dashed border-slate-500" />今天應剩 <span className="font-num font-bold text-slate-700">{Math.round(100 - timePct)}%</span>
               </div>
             )}
@@ -167,10 +171,12 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
             const total = mine.reduce((s, t) => s + (Number(t.amount) || 0), 0);
             return (
               <div key={p.key} className={`glass-card !rounded-[24px] ${p.tint} p-3.5 min-w-0`}>
-                <div className="flex items-center gap-2">
-                  <PersonDot owner={p.key} size="w-8 h-8 text-[13px]" />
-                  <span className={`text-[13px] font-bold ${p.text}`}>{p.name}</span>
-                  <Money value={total} className="ml-auto text-[19px] text-slate-900" />
+                <div className="flex items-center gap-2.5">
+                  <PersonDot owner={p.key} size="w-11 h-11" />
+                  <span className="min-w-0">
+                    <span className={`block text-[13px] leading-tight font-bold ${p.text}`}>{p.name}</span>
+                    <Money value={total} className="text-[19px] leading-tight text-slate-900" />
+                  </span>
                 </div>
                 <div className="flex gap-1.5 mt-3">
                   <MealToken label="午" icon={Sun} status={st.lunch} />
@@ -180,7 +186,8 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
                   {mine.length === 0 && <div className="text-xs text-slate-400 py-1.5 text-center">還沒有紀錄</div>}
                   {mine.slice(0, 4).map((t) => (
                     <button key={t.id} type="button" onClick={() => onEdit && onEdit(t)} className="press w-full flex items-center justify-between gap-1.5 text-[13px] rounded-xl px-2.5 py-1.5 bg-white/55" style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,.9), 0 0 0 0.5px var(--hair)' }}>
-                      <span className="truncate font-semibold text-slate-700">{isNoSpend(t) ? <span className="flex items-center gap-1 text-slate-500"><Minus className="w-3 h-3" />{t.note}</span> : t.note || t.category}</span>
+                      {!isNoSpend(t) && pixelIconFor(t) && <PixelIcon name={pixelIconFor(t)} />}
+                      <span className="truncate font-semibold text-slate-700 flex-1 min-w-0 text-left">{isNoSpend(t) ? <span className="flex items-center gap-1 text-slate-500"><Minus className="w-3 h-3" />{t.note}</span> : t.note || t.category}</span>
                       <span className="font-num font-bold tabular-nums text-slate-600 shrink-0">{fmt(Number(t.amount) || 0)}</span>
                     </button>
                   ))}
@@ -247,10 +254,10 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
               const over = b.used > b.budget;
               return (
                 <div key={b.key} className="min-w-0 flex flex-col items-center">
-                  <Vessel shape="jar" tone={over ? 'red' : b.tone} pct={p} className="w-full h-[96px]">
+                  <Vessel tone={over ? 'red' : b.tone} pct={p} size={86}>
                     <span className="font-num text-[20px] leading-none font-bold tracking-tight">{Math.round(p * 100)}<span className="text-[11px] ml-px">%</span></span>
                   </Vessel>
-                  <div className="mt-2.5 text-[13px] font-bold text-slate-800 flex items-center gap-1.5"><Dot tone={b.tone} className="!w-2 !h-2" />{b.label}</div>
+                  <div className="mt-3.5 text-[13px] font-bold text-slate-800 flex items-center gap-1.5"><Dot tone={b.tone} className="!w-2 !h-2" />{b.label}</div>
                   <div className={`font-num text-[11px] font-semibold tabular-nums mt-0.5 ${over ? 'text-red-700' : 'text-slate-500'}`}>{short(b.used)} / {short(b.budget)}</div>
                 </div>
               );

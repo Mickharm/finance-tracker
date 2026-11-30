@@ -1,20 +1,13 @@
 /* eslint-disable react-refresh/only-export-components -- 元件與 hook 同檔是刻意設計 */
 import { createElement, useEffect, useLayoutEffect, useRef } from 'react';
-import { startInk } from '../lib/inkField';
 
 // ─── 共用元件（3.1「紙白墨金」）：背景、會數數的金額、液體容器、試管進度條、滑動分段切換、抽屜外殼 ───
 
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (n) => Math.max(0, Math.min(1, Number(n) || 0));
 
-// 背景（放在 App 最底層）：宣紙的白＋慢慢暈開的淡墨。名稱沿用 Aurora。
-export const Aurora = () => {
-  const fieldRef = useRef(null);
-  useEffect(() => (fieldRef.current ? startInk(fieldRef.current) : undefined), []);
-  return (
-    <div className="aurora" aria-hidden="true"><canvas ref={fieldRef} /></div>
-  );
-};
+// 背景（放在 App 最底層）：生成（和紙）的底色與纖維。像素風景另外由 PixelLife 畫在上面。名稱沿用 Aurora。
+export const Aurora = () => <div className="aurora" aria-hidden="true" />;
 
 // ─── 數字 ────────────────────────────────────────────────────────────────
 // 會從上一次顯示的值「數」到新值。給 id 的話，切換分頁回來不會每次從 0 重數。
@@ -59,18 +52,7 @@ export const Money = ({ value, digits = 0, className = '', animate = false, id, 
   );
 };
 
-// ─── 液體 ────────────────────────────────────────────────────────────────
-const WAVE_LINE = 'M0 6 C 12.5 0 37.5 0 50 6 S 87.5 12 100 6 S 137.5 0 150 6 S 187.5 12 200 6';
-const WAVE = `${WAVE_LINE} V 13 H 0 Z`;
-const Waves = () => (
-  <>
-    <svg className="liq-wave b" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true"><path d={WAVE} fill="currentColor" /></svg>
-    <svg className="liq-wave a" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
-      <path d={WAVE} fill="currentColor" />
-      <path className="liq-line" d={WAVE_LINE} vectorEffect="non-scaling-stroke" />
-    </svg>
-  </>
-);
+// ─── 玻璃球 ──────────────────────────────────────────────────────────────
 // 水裡的氣泡：位置、大小、速度各不相同（固定的幾組，不用亂數，畫面才不會每次重繪都跳）
 const BUBBLES = [
   { '--x': '18%', '--s': '3px', '--d': '3.8s', '--dl': '-0.4s' },
@@ -78,18 +60,24 @@ const BUBBLES = [
   { '--x': '64%', '--s': '3px', '--d': '4.4s', '--dl': '-3.0s' },
   { '--x': '82%', '--s': '4px', '--d': '5.8s', '--dl': '-1.2s' },
 ];
+// 很低的水位也要看得到一小攤：畫面上的水位墊高一點（刻度線用同一個換算，上下關係不變）
+const shownLevel = (p) => (p <= 0 ? 0 : 0.06 + 0.94 * p);
 
-// 透明的玻璃容器裡裝著會晃、透光的水（清水）。pct：0–1 的水位；
-// mark：0–1，在容器裡畫一道虛線刻度（例如「今天應該剩多少」）——畫在玻璃內側，不會壓到旁邊的字
-export const Vessel = ({ pct, tone = 'emerald', shape = 'round', className = '', style, mark = null, children }) => {
+// 透明的玻璃球裡裝著水。pct：0–1 的水位；tone：水的顏色；size：球的直徑（px）；
+// mark：0–1，在球裡畫一道虛線刻度（例如「今天應該剩多少」）。shape 參數保留給舊的呼叫（現在都是球）
+export const Vessel = ({ pct, tone = 'emerald', size = 86, className = '', style, mark = null, children }) => {
   const p = clamp01(pct);
+  const v = shownLevel(p);
+  const cw = size * 2 * Math.sqrt(v * (1 - v));      // 那個高度的水面有多寬（球的弦長）
   return (
-    <div className={`vessel ${shape} tone-${tone} shrink-0 ${className}`} style={{ ...style, '--p': p }}>
-      <div className="liq"><Waves /></div>
-      {p > 0.08 && <div className="bubs" aria-hidden="true">{BUBBLES.map((b) => <i key={b['--x']} className="bub" style={b} />)}</div>}
-      {mark !== null && <span className="vessel-mark" style={{ top: `${(1 - clamp01(mark)) * 100}%` }} aria-hidden="true" />}
-      <div className="vessel-shine" />
-      {children && <div className="vessel-label">{children}</div>}
+    <div className={`orb tone-${tone} ${className}`} style={{ ...style, width: size, height: size, '--p': v, '--cw': `${cw.toFixed(1)}px` }} data-low={p <= 0 ? '' : undefined}>
+      <div className="orb-in">
+        <div className="orb-liq"><i className="orb-deep" /><i className="orb-surf" /></div>
+        {p > 0.04 && <div className="bubs" aria-hidden="true">{BUBBLES.map((b) => <i key={b['--x']} className="bub" style={b} />)}</div>}
+        {mark !== null && <span className="orb-mark" style={{ top: `${(1 - shownLevel(clamp01(mark))) * 100}%` }} aria-hidden="true" />}
+      </div>
+      <div className="orb-glass" />
+      {children && <div className="orb-label">{children}</div>}
     </div>
   );
 };

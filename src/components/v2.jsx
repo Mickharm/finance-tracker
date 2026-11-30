@@ -4,6 +4,7 @@ import { X, Trash2, ChevronLeft, ChevronRight, Plus, Inbox } from 'lucide-react'
 import { getTodayString, toLocalISOString } from '../lib/utils';
 import { PEOPLE, short } from '../lib/format';
 import { Money, Segmented, SheetShell, StackTube } from './glass';
+import { PixelFace } from './pixelScene';
 
 // ─── 各頁共用元件（3.0 玻璃版） ─────────────────────────────────────────────
 // 原則：每頁最上面一張大玻璃卡放最重要的數字；清單是一組一組的玻璃清單，
@@ -97,10 +98,11 @@ export const Empty = ({ children }) => (
   </div>
 );
 
-// 人像球：士＝藍、欣＝粉
+// 人像：士＝藍、欣＝紅梅
+// 4.0：換成兩個人的像素頭像（從舞台上的像素小人裁出來）
 export const PersonDot = ({ owner, size = 'w-9 h-9 text-sm' }) => {
   const who = owner === 'partner' ? 'partner' : 'myself';
-  return <span className={`orb-icon ${who === 'partner' ? 'orb-her' : 'orb-me'} ${size} font-bold`}>{PEOPLE[who].short}</span>;
+  return <span className={`face ${who === 'partner' ? 'face-her' : 'face-me'} ${size}`} role="img" aria-label={PEOPLE[who].name}><PixelFace who={who} /></span>;
 };
 
 // 圖示球：tone＝emerald／indigo／amber／blue／rose／red／cyan／slate
@@ -251,7 +253,7 @@ const smoothPath = (pts) => {
 };
 
 // 折線（面積）圖：points = [{ x: label, y }]；線會「畫」出來，最後一點有光暈
-export const LineChart = ({ points, height = 132, color = '#5F7FA3', color2, formatY = short, highlightLast = true, baseline = null }) => {
+export const LineChart = ({ points, height = 132, color = '#5B7BA8', color2, formatY = short, highlightLast = true, baseline = null }) => {
   const uid = useId().replace(/:/g, '');
   if (!points || points.length < 2) return <div className="text-[13px] text-slate-400 text-center py-9">累積兩筆以上紀錄後顯示趨勢</div>;
   const W = 320; const H = height; const padT = 18; const padB = 20;
@@ -273,7 +275,7 @@ export const LineChart = ({ points, height = 132, color = '#5F7FA3', color2, for
         <linearGradient id={`l${uid}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={c2} stopOpacity="0.55" /><stop offset="100%" stopColor={color} /></linearGradient>
       </defs>
       {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={padT + f * (H - padT - padB)} y2={padT + f * (H - padT - padB)} className="chart-grid" strokeWidth="1" strokeDasharray="2 5" />)}
-      {baseline !== null && <line x1="0" x2={W} y1={Y(baseline)} y2={Y(baseline)} stroke="#9E9A93" strokeDasharray="3 3" strokeWidth="1" />}
+      {baseline !== null && <line x1="0" x2={W} y1={Y(baseline)} y2={Y(baseline)} stroke="#A69C90" strokeDasharray="3 3" strokeWidth="1" />}
       <path d={area} fill={`url(#a${uid})`} className="fade-up" style={{ animationDelay: '0.35s', animationDuration: '0.9s' }} />
       <path d={line} fill="none" stroke={color} strokeOpacity="0.28" strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards', filter: 'blur(4px)' }} />
       <path d={line} fill="none" stroke={`url(#l${uid})`} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards' }} />
@@ -283,9 +285,9 @@ export const LineChart = ({ points, height = 132, color = '#5F7FA3', color2, for
           <circle cx={lx} cy={ly} r="4.5" fill="#fff" stroke={color} strokeWidth="2.6" />
         </g>
       )}
-      <text x="6" y={H - 5} fontSize="10.5" fontWeight="600" fill="#9E9A93">{points[0].x}</text>
-      <text x={W - 6} y={H - 5} fontSize="10.5" fontWeight="600" fill="#9E9A93" textAnchor="end">{last.x}</text>
-      <text x="6" y="11" fontSize="10.5" fontWeight="600" fill="#9E9A93">最高 {formatY(hi)}</text>
+      <text x="6" y={H - 5} fontSize="10.5" fontWeight="600" fill="#A69C90">{points[0].x}</text>
+      <text x={W - 6} y={H - 5} fontSize="10.5" fontWeight="600" fill="#A69C90" textAnchor="end">{last.x}</text>
+      <text x="6" y="11" fontSize="10.5" fontWeight="600" fill="#A69C90">最高 {formatY(hi)}</text>
     </svg>
   );
 };

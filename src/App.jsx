@@ -8,6 +8,7 @@ import QuickAddSheet from './components/QuickAddSheet';
 import { ConfirmationModal, LoadingScreen } from './components/ui';
 import { DEFAULT_SETTINGS } from './lib/constants';
 import { Aurora, Segmented } from './components/glass';
+import { PixelLife } from './components/pixelScene';
 import { LEDGER_ID, appId, auth, db } from './lib/firebase';
 import { getTodayString, haptic } from './lib/utils';
 import HomeV2 from './views/HomeV2';
@@ -528,6 +529,7 @@ function AppContent() {
       commit(addDoc(collection(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'transactions'), { ...tx, amount: Number(tx.amount), createdAt: serverTimestamp() }));
       haptic(15);
       const msg = noSpend ? `已標記：${tx.note}` : '已記一筆';
+      if (!noSpend) window.dispatchEvent(new Event('pixel:spend'));     // 舞台上的男生跳一下、撒金幣
       if (keepOpen) showToast(`${msg}，可繼續輸入`);
       else { showToast(msg); setQuickAdd(null); }
     });
@@ -591,6 +593,8 @@ function AppContent() {
   return (
     <div ref={rootRef} className="relative mx-auto max-w-md h-[100dvh] overflow-hidden text-slate-900 tabular-nums shadow-2xl">
       <Aurora />
+      {/* 背景的像素風景（京都・秋）＋最下面的舞台（兩個人、貓、茶席）；抽屜打開時舞台停下 */}
+      {appPhase === 'ready' && <PixelLife showStage={!quickAdd} />}
 
       {/* Loading Screen - completely covers viewport until done, then unmounts */}
       {appPhase === 'loading' && (
@@ -602,7 +606,7 @@ function AppContent() {
         <>
           {/* ── 內容：整個畫面都能捲，頁首與底部導覽浮在上面 */}
           <main ref={mainRef} onScroll={onMainScroll} className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden scrollbar-hide px-4"
-            style={{ paddingTop: 'calc(var(--header-h) + 4px)', paddingBottom: 'calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 100px)' }}>
+            style={{ paddingTop: 'calc(var(--header-h) + 4px)', paddingBottom: 'calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 176px)' }}>
             <div key={activeView}>
             {currentView === 'home' && (
               <HomeV2
@@ -696,7 +700,6 @@ function AppContent() {
           </header>
 
           {/* ── 底部導覽：玻璃膠囊（選中的那格有一片會滑動的玻璃）＋墨色玻璃的「記一筆」 */}
-          <div className="bottom-fade" aria-hidden="true" />
           <nav className="tabbar">
             <div className="tabbar-capsule glass">
               <span className="tabbar-thumb" style={{ '--i': activeTabIdx }} aria-hidden="true"><i key={activeTabIdx} /></span>
@@ -710,7 +713,7 @@ function AppContent() {
                 );
               })}
             </div>
-            <button onClick={() => handleViewChange('add')} aria-label="記一筆" className="fab glass-ink">
+            <button onClick={() => handleViewChange('add')} aria-label="記一筆" className="fab glass-ink lacquer">
               <Plus className="w-7 h-7" strokeWidth={2.4} />
             </button>
           </nav>

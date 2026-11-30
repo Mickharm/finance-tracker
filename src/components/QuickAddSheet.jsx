@@ -2,6 +2,7 @@ import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Delete, CalendarDays, ChevronDown, Sun, Moon, Users, Trash2, Sparkles, Repeat2 } from 'lucide-react';
 import CategoryIcon from './CategoryIcon';
 import { Money, SheetShell } from './glass';
+import { PersonDot } from './v2';
 import { evalArithmetic, getTodayString, toLocalISOString, haptic } from '../lib/utils';
 import {
   buildNoteIndex, classifyNote, getSuggestions, listCategories, normNote,
@@ -147,14 +148,14 @@ const QuickAddSheet = ({ transactions, settings, initialDate, editing = null, is
     <SheetShell onClose={onClose} z="z-[60]" avoidKeyboard={false}>
       {/* ── 第一次使用：這支手機是誰的 */}
       {askPayer && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-5 p-8" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,.97), rgba(248, 246, 242,.96))' }}>
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-5 p-8" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,.97), rgba(253, 249, 241,.96))' }}>
           <div className="text-[21px] font-bold tracking-tight text-slate-900">這支手機是誰在記帳？</div>
           <p className="text-sm text-slate-500 text-center -mt-2 leading-relaxed">之後記帳會自動記在這個人名下，<br />需要時點右上角頭像可以臨時切換。</p>
           <div className="flex gap-4">
             {Object.entries(PEOPLE).map(([k, p]) => (
               <button key={k} type="button" onClick={() => choosePayerForDevice(k)}
                 className={`press glass-card !rounded-[26px] ${p.tint} w-28 py-5 flex flex-col items-center gap-2.5`}>
-                <span className={`orb-icon ${p.orb} w-12 h-12 text-xl font-bold`}>{p.short}</span>
+                <PersonDot owner={k} size="w-14 h-14" />
                 <span className={`text-[15px] font-bold ${p.text}`}>{p.name}</span>
               </button>
             ))}
@@ -178,9 +179,9 @@ const QuickAddSheet = ({ transactions, settings, initialDate, editing = null, is
           </label>
         </div>
         <button type="button" onClick={() => setPayer(payer === 'myself' ? 'partner' : 'myself')}
-          className={`press orb-icon ${PEOPLE[payer].orb} w-9 h-9 text-sm font-bold`}
+          className="press shrink-0 rounded-full"
           aria-label={`記帳人：${PEOPLE[payer].name}（點一下切換）`}>
-          {PEOPLE[payer].short}
+          <PersonDot owner={payer} size="w-9 h-9" />
         </button>
         <button type="button" onClick={onClose} className="icon-btn glass-well !w-8 !h-8 text-slate-500 shrink-0" aria-label="關閉"><X className="w-4 h-4" strokeWidth={2.6} /></button>
       </div>
@@ -273,7 +274,7 @@ const QuickAddSheet = ({ transactions, settings, initialDate, editing = null, is
                   return (
                     <button key={`${c.type}|${c.group}|${c.category}`} type="button" onClick={() => { setManualCat(c); setPicking(false); haptic(8); }} aria-pressed={!!on}
                       className={`press flex items-center gap-1.5 p-1.5 pr-2 rounded-2xl text-xs font-bold text-left ${on ? 'btn-ink' : 'text-slate-700 bg-white/65'}`}
-                      style={on ? undefined : { boxShadow: 'inset 0 1px 0 #fff, 0 0 0 0.5px var(--edge), 0 3px 8px -5px rgba(36, 34, 31,.3)' }}>
+                      style={on ? undefined : { boxShadow: 'inset 0 1px 0 #fff, 0 0 0 0.5px var(--edge), 0 3px 8px -5px rgba(58, 46, 38,.3)' }}>
                       <CategoryIcon category={c.category} group={c.group} type={c.type} size="sm" />
                       <span className="truncate">{c.category}</span>
                     </button>

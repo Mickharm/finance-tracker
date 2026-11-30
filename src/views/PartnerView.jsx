@@ -92,7 +92,7 @@ const PartnerView = ({ partnerTransactions, loading = false, onSave, onRemove })
 
       <Section title="餘額走勢">
         <div className="glass-card px-4 pt-4 pb-2.5">
-          <LineChart points={trend} color="#B07A74" color2="#DBB0AB" />
+          <LineChart points={trend} color="#D58A90" color2="#EAC0C2" />
         </div>
       </Section>
 

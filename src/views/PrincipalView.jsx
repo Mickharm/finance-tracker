@@ -123,7 +123,7 @@ const PrincipalView = ({ user, db, appId, requestDelete, requestConfirmation }) 
       </Hero>
 
       <Section title="淨值走勢">
-        <div className="glass-card px-4 pt-4 pb-2.5"><LineChart points={trend} color="#5F7FA3" color2="#9399AB" /></div>
+        <div className="glass-card px-4 pt-4 pb-2.5"><LineChart points={trend} color="#5B7BA8" color2="#98A5BD" /></div>
       </Section>
 
       {GROUPS.map((g) => (

@@ -311,3 +311,10 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
 8. eslint 有少量 baseline 警告（react-hooks compiler 對既有寫法的提示、歷史未用變數）；新程式碼不要再新增，既有的可趁重構順手清。
 9. `dist/` 已被 `.gitignore`，CI 會自己 build；本機 build 只是驗證用。
 10. iOS PWA 的特性：常駐記憶體少有真正重啟（更新靠 visibilitychange 檢查）、每個主畫面圖示有獨立的儲存空間。
+
+### 5.6 4.0「京都・秋」（2026-11-30）
+- 背景：生成（和紙）的暖白＋很淡的像素京都秋景（清水寺、三重塔、紅葉、奈良的鹿），只在頁首下面清楚、往下留白；畫面最下面是像素舞台（兩個人、金漸層貓、抹茶茶席）。場景與濃淡（wash 0.7）是使用者定案的，不提供切換。
+- 程式：`src/components/pixelScene.jsx`（PixelLife 背景＋舞台、PixelFace 像素頭像、PixelIcon 分類小圖示）；引擎 `src/lib/pixelWorld.js` 是由 `tools/pixel/*.js` 用 `node tools/pixel/build.cjs` 產生的，不要直接改。
+- 配色是一套和色：墨 #2B2622、金 #C0963F；抹茶（emerald）、藍（blue＝士程）、藍鼠（indigo＝固定）、山吹（amber＝年度、今天）、柿（orange＝吃緊）、朱（red＝超支）、紅梅（rose＝佳欣）。Tailwind 的色名沿用，色值換掉。
+- 裝水的容器一律是玻璃球（`Vessel`，傳 size）；超支時主卡標題改「本月已超支」、數字是朱色的正數（不顯示負號）。
+- 卡片不做後方模糊（背景會動，效能考量）；舞台不攔觸控，點小人用座標判斷。記一筆會發出 `pixel:spend` 事件讓舞台撒金幣。
