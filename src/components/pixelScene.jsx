@@ -7,8 +7,8 @@ import { PX, makeWorld, makeStage, portrait, iconCanvas } from '../lib/pixelWorl
 // 一個 requestAnimationFrame 同時推動兩張畫布：風景每 2 格畫一次、舞台每格畫。
 // 背景分頁時停下；系統開了「減少動態」就只畫一張靜止的，每分鐘跟著時間更新一次。
 const WASH = 0.7;
-const DOCK_H = 130;          // 舞台在畫面上的高度（px）
-const SS = 0.5;              // 舞台的縮放：人物、貓、茶席都是原本的一半大
+const DOCK_H = 160;          // 舞台在畫面上的高度（px）
+const SS = 0.75;             // 舞台的縮放：人物、貓、茶席是原本的 75%（iPhone 上 1 格剛好 4.5→整數個實體像素）
 const WORLD_EVERY = 6;       // 風景每 6 格才畫一次（約每秒 10 次），省電
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const nowHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };

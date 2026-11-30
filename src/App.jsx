@@ -606,7 +606,7 @@ function AppContent() {
         <>
           {/* ── 內容：整個畫面都能捲，頁首與底部導覽浮在上面 */}
           <main ref={mainRef} onScroll={onMainScroll} className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden scrollbar-hide px-4"
-            style={{ paddingTop: 'calc(var(--header-h) + 4px)', paddingBottom: 'calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 124px)' }}>
+            style={{ paddingTop: 'calc(var(--header-h) + 4px)', paddingBottom: 'calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 152px)' }}>
             <div key={activeView}>
             {currentView === 'home' && (
               <HomeV2
