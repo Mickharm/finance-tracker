@@ -63,7 +63,8 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
   const mb = months[monthIdx];
   const flexLeft = plan.flex - mb.flex;
   const pace = mb.flex / dayOfMonth * daysInMonth;
-  const timePct = (dayOfMonth / daysInMonth) * 100;
+  // 「今天應剩」看今天一開始的時間進度（今天的額度還沒用）：30 天的月份在第 30 天應剩 1/30，不是 0
+  const timePct = isCurrentMonth ? ((dayOfMonth - 1) / daysInMonth) * 100 : 100;
   const leftPct = plan.flex > 0 ? Math.max(0, flexLeft) / plan.flex : 0;
   const daysLeft = isCurrentMonth ? daysInMonth - dayOfMonth + 1 : 0; // 含今天
   const perDay = daysLeft > 0 ? Math.max(0, flexLeft) / daysLeft : 0;

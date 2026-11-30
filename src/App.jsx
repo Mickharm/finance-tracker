@@ -672,8 +672,10 @@ function AppContent() {
             <div className="topbar-fade" aria-hidden="true" />
             <div className="topbar-row">
               <div key={currentView} className="min-w-0 fade-up">
-                <div className="topbar-sub">{VIEW_TITLES[currentView]?.[1]}</div>
-                <h1 className="topbar-title truncate">{VIEW_TITLES[currentView]?.[0]}</h1>
+                {/* 頁首直接顯示今天的日期；頁名只留給讀螢幕軟體 */}
+                <h1 className="sr-only">{VIEW_TITLES[currentView]?.[0]}</h1>
+                <div className="topbar-sub" aria-hidden="true">週{WEEKDAYS[new Date().getDay()]}</div>
+                <div className="topbar-date truncate" aria-hidden="true">{new Date().getMonth() + 1} 月 {new Date().getDate()} 日</div>
               </div>
               <div className="flex items-center gap-2 shrink-0 pb-0.5">
                 {currentView === 'settings' && (
