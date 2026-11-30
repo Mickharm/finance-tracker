@@ -7,7 +7,9 @@ import { PX, makeWorld, makeStage, portrait, iconCanvas } from '../lib/pixelWorl
 // 一個 requestAnimationFrame 同時推動兩張畫布：風景每 2 格畫一次、舞台每格畫。
 // 背景分頁時停下；系統開了「減少動態」就只畫一張靜止的，每分鐘跟著時間更新一次。
 const WASH = 0.7;
-const DOCK_H = 184;
+const DOCK_H = 130;          // 舞台在畫面上的高度（px）
+const SS = 0.5;              // 舞台的縮放：人物、貓、茶席都是原本的一半大
+const WORLD_EVERY = 6;       // 風景每 6 格才畫一次（約每秒 10 次），省電
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const nowHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
 // 檢查畫面用：網址加 #t=18.2 可以指定時刻
@@ -24,7 +26,7 @@ export const PixelLife = ({ showStage = true }) => {
     const wc = worldRef.current; const sc = stageRef.current; const dock = dockRef.current;
     const root = wc?.parentElement?.parentElement;
     if (!wc || !sc || !root) return undefined;
-    const world = makeWorld(wc); const stage = makeStage(sc);
+    const world = makeWorld(wc); const stage = makeStage(sc, 82 / SS);      // 腳底離畫布底部 82px（剛好站在導覽列上）
     const fixedHour = hashHour();
     let sky = null; let raf = 0; let last = 0; let T = 0; let frame = 0; let running = false; let timer = 0; let w0 = 0; let h0 = 0;
     const layout = () => {
@@ -32,7 +34,7 @@ export const PixelLife = ({ showStage = true }) => {
       if (!w || !h || (w === w0 && Math.abs(h - h0) < 2)) return;
       w0 = w; h0 = h;
       world.resize(w, h); wc.style.width = `${wc.width * PX}px`; wc.style.height = `${wc.height * PX}px`;
-      stage.resize(w, DOCK_H); sc.style.width = `${sc.width * PX}px`; sc.style.height = `${sc.height * PX}px`;
+      stage.resize(w / SS, DOCK_H / SS); sc.style.width = `${sc.width * PX * SS}px`; sc.style.height = `${sc.height * PX * SS}px`;
       sky = null;
     };
     // 捲動時風景慢慢往上移一點（視差）
@@ -46,7 +48,7 @@ export const PixelLife = ({ showStage = true }) => {
     const tick = (now) => {
       if (!running) return;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0)); last = now; T += dt; frame++;
-      if (frame % 2 === 0 || !sky) sky = world.draw(T, hour(), parallax(), WASH);
+      if (frame % WORLD_EVERY === 0 || !sky) sky = world.draw(T, hour(), parallax(), WASH);
       if (showRef.current) { stage.update(dt); stage.draw(T, sky, WASH); if (frame % 15 === 0 && stage.fog && dock) dock.style.setProperty('--fog', stage.fog); }
       raf = requestAnimationFrame(tick);
     };
@@ -66,7 +68,7 @@ export const PixelLife = ({ showStage = true }) => {
       if (!showRef.current) return;
       const r = sc.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
-      const a = stage.hit(e.clientX - r.left, e.clientY - r.top);
+      const a = stage.hit((e.clientX - r.left) / SS, (e.clientY - r.top) / SS);
       if (a) { stage.jump(a, a.isCat ? 'heart' : 'note'); if (!running) paint(T + 0.1); }
     };
     root.addEventListener('click', onClick);

@@ -175,7 +175,7 @@
 }
 .px-canvas { display: block; position: absolute; left: 0; top: 0; image-rendering: crisp-edges; image-rendering: pixelated; }
 /* 舞台：在內容上面、導覽列下面；本身不攔觸控。上方一段和苔地同色的霧，內容捲到人物後面之前就淡掉 */
-.px-dock { position: absolute; left: 0; right: 0; z-index: 30; height: 184px; pointer-events: none; bottom: calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) - 12px); transition: opacity 0.3s ease; }
+.px-dock { position: absolute; left: 0; right: 0; z-index: 30; height: 130px; pointer-events: none; bottom: calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) - 12px); transition: opacity 0.3s ease; }
 .px-dock[data-on="false"] { opacity: 0; }
 .px-dock::before { content: ''; position: absolute; left: 0; right: 0; top: -34px; height: 112px; background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--fog, #E6EEDC) 70%, transparent) 26%, var(--fog, #E6EEDC) 52%); }
 .px-dock::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 60px; background: var(--fog, #E6EEDC); }

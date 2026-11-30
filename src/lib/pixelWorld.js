@@ -142,7 +142,7 @@ const limbF = (c, x0, y0, x1, y1, w, col) => { c.lineCap = 'round'; c.strokeStyl
 
 function paintPerson(api, kind, st) {
   const { part, A, apx } = api; const her = kind === 'her'; const P = her ? HER : HIM;
-  const walking = st.pose === 'walk'; const side = walking || !!st.side;                 // 走路、兩人面對面時是側身；發呆、跳起來是正面
+  const walking = st.pose === 'walk'; const side = !!st.side;                            // 一律畫正面（側身的畫法保留，但舞台不再使用）
   const ph = walking ? (st.frame / 8) * TAU : 0; const sw = walking ? Math.sin(ph) : 0;
   const jump = st.pose === 'jump'; const tired = st.mood === 'over' && !jump;
   const bob = walking ? -Math.abs(Math.cos(ph)) * 1.7 : st.frame === 1 && !jump ? 1.7 : 0;      // 走路一上一下、站著時呼吸
@@ -159,17 +159,19 @@ function paintPerson(api, kind, st) {
     part((c) => limbF(c, ax0, sy, ax0 + Math.sin(ang) * sl, sy + Math.cos(ang) * sl, her ? 5.6 : 6.8, P.tee), P.teeLine, 2);
     return [ax0 + Math.sin(ang) * len * 0.8, sy + Math.cos(ang) * len * 0.8];
   };
-  arm(side ? -1.2 : -7.6, shY + 3.2, jump ? -2.5 : sw * 0.62 - 0.06);                    // 後面那隻手
+  arm(side ? -1.2 : -7.6, shY + 3.2, jump ? -2.5 : sw * (side ? 0.62 : 0.22) - 0.06);                    // 後面那隻手
 
-  const leg = (lx, a) => {
-    const len = 12.6; const ex = lx + Math.sin(a) * len; const ey = hipY + Math.cos(a) * len - Math.max(0, Math.sin(a)) * 1.5; const wt = 3.5; const wd = her ? 4.8 : 3.8;
+  const leg = (lx, a, lift = 0) => {
+    const len = 12.6; const ex = lx + Math.sin(a) * len; const ey = hipY + Math.cos(a) * len - Math.max(0, Math.sin(a)) * 1.5 - lift; const wt = 3.5; const wd = her ? 4.8 : 3.8;
     part((c) => { c.fillStyle = P.shoe; c.beginPath(); c.ellipse(ex + (side ? 2.6 : 1.6), ey + 1.3, side ? 5 : 4.6, 2.8, 0, 0, TAU); c.fill(); }, P.shoeLine, 2);
     part((c) => {
       c.fillStyle = P.jeans; c.beginPath(); c.moveTo(lx - wt, hipY - 1.4); c.lineTo(lx + wt, hipY - 1.4); c.lineTo(ex + wd, ey); c.lineTo(ex - wd, ey); c.closePath(); c.fill();
       c.fillStyle = P.jeansHi; c.beginPath(); c.moveTo(lx - wt, hipY - 1.4); c.lineTo(lx - wt + 2.2, hipY - 1.4); c.lineTo(ex - wd + 2.6, ey); c.lineTo(ex - wd, ey); c.closePath(); c.fill();
     }, P.jeansLine, 3);
   };
-  const lgx = side ? 1.4 : 3.6; leg(-lgx, -sw * 0.6); leg(lgx, sw * 0.6);
+  const lgx = side ? 1.4 : 3.6;
+  // 正面走路：腳不往兩邊張開，而是左右輪流抬起來（一步一步踏）
+  if (walking && !side) { leg(-lgx, 0, Math.max(0, sw) * 2.6); leg(lgx, 0, Math.max(0, -sw) * 2.6); } else { leg(-lgx, -sw * 0.6); leg(lgx, sw * 0.6); }
 
   const half = (her ? 8.2 : 9.6) * (side ? 0.8 : 1); const tcx = side ? 0.6 : 0; const hem = her ? hipY - 0.2 : hipY + 2.4;
   part((c) => {
@@ -177,7 +179,7 @@ function paintPerson(api, kind, st) {
     c.fillStyle = P.teeSh; if (side) c.fillRect(tcx - half, shY + 2.4, 3.6, hem - shY - 2.4); else c.fillRect(half - 4.2, shY + 2.4, 4.2, hem - shY - 2.4); c.fillRect(tcx - half, hem - 1.7, half * 2, 1.7);
   }, P.teeLine, 3);
   { const [ax, ay] = A(side ? 2.6 : 0.6, shY + 0.3); apx(ax, ay, P.skin, 2, 1); }                                    // 領口
-  const wf = arm(side ? 1.8 : 7.6, shY + 3.2, jump ? 2.5 : -sw * 0.62 + 0.06);                                      // 前面那隻手
+  const wf = arm(side ? 1.8 : 7.6, shY + 3.2, jump ? 2.5 : -sw * (side ? 0.62 : 0.22) + 0.06);                                      // 前面那隻手
   if (!her) { const [ax, ay] = A(wf[0], wf[1]); apx(ax - 1, ay, P.watch, 3, 1); }                                    // 手錶
 
   if (!her && !side) part((c) => { c.fillStyle = P.skin; c.beginPath(); c.arc(hx - 15.8, hy + 3.6, 3, 0, TAU); c.fill(); }, P.skinLine, 2);
@@ -647,7 +649,7 @@ function makeWorld(canvas) {
 // 貓會跟人、坐下、睡覺。點一下會跳。
 // 和風景一樣依時間上色、再用紙色刷淡；角色刷得比地面少一點，才看得出是誰。
 // ════════════════════════════════════════════════════════════════════════
-function makeStage(canvas) {
+function makeStage(canvas, footGap = 82) {          // footGap：腳底離畫布底部多高
   const ctx = canvas.getContext('2d');
   const buf = cvs(4, 4); const bx = buf.getContext('2d');          // 角色，原色
   const lit = cvs(4, 4); const lx = lit.getContext('2d');          // 角色，上色並刷淡之後
@@ -684,7 +686,7 @@ function makeStage(canvas) {
     place(L, obj(80, 60, 27, 57, (c) => pTeaStall(c), { colors: 12, outline: '#6b3a30' }), stallX, foot - 3);
   }
   function resize(w, h) {
-    W = w; H = h; AW = Math.ceil(w / PX); AH = Math.ceil(h / PX); foot = H - 82; stallX = W - 58;
+    W = w; H = h; AW = Math.ceil(w / PX); AH = Math.ceil(h / PX); foot = H - footGap; stallX = W - 58;
     for (const c of [canvas, buf, lit]) { c.width = AW; c.height = AH; }
     actors.forEach((a) => { a.x = clamp(a.x, half(a) + 4, W - half(a) - 4); a.tx = clamp(a.tx, half(a) + 4, W - half(a) - 4); });
     buildGround();
@@ -734,7 +736,7 @@ function makeStage(canvas) {
     }
     if (a.y < 0) { st.pose = 'jump'; st.blink = false; st.mood = 'ok'; }
     else if (a.state === 'walk') { st.pose = 'walk'; st.frame = Math.floor(a.walkT * 8.5) % 8; st.blink = false; }
-    else { st.frame = Math.floor(t * 1.1 + a.ph) % 2; st.side = a.sideT > 0; }
+    else { st.frame = Math.floor(t * 1.1 + a.ph) % 2; }
     return getSprite(a.kind, st);
   };
 

@@ -5,7 +5,7 @@
 // 貓會跟人、坐下、睡覺。點一下會跳。
 // 和風景一樣依時間上色、再用紙色刷淡；角色刷得比地面少一點，才看得出是誰。
 // ════════════════════════════════════════════════════════════════════════
-function makeStage(canvas) {
+function makeStage(canvas, footGap = 82) {          // footGap：腳底離畫布底部多高
   const ctx = canvas.getContext('2d');
   const buf = cvs(4, 4); const bx = buf.getContext('2d');          // 角色，原色
   const lit = cvs(4, 4); const lx = lit.getContext('2d');          // 角色，上色並刷淡之後
@@ -42,7 +42,7 @@ function makeStage(canvas) {
     place(L, obj(80, 60, 27, 57, (c) => pTeaStall(c), { colors: 12, outline: '#6b3a30' }), stallX, foot - 3);
   }
   function resize(w, h) {
-    W = w; H = h; AW = Math.ceil(w / PX); AH = Math.ceil(h / PX); foot = H - 82; stallX = W - 58;
+    W = w; H = h; AW = Math.ceil(w / PX); AH = Math.ceil(h / PX); foot = H - footGap; stallX = W - 58;
     for (const c of [canvas, buf, lit]) { c.width = AW; c.height = AH; }
     actors.forEach((a) => { a.x = clamp(a.x, half(a) + 4, W - half(a) - 4); a.tx = clamp(a.tx, half(a) + 4, W - half(a) - 4); });
     buildGround();
@@ -92,7 +92,7 @@ function makeStage(canvas) {
     }
     if (a.y < 0) { st.pose = 'jump'; st.blink = false; st.mood = 'ok'; }
     else if (a.state === 'walk') { st.pose = 'walk'; st.frame = Math.floor(a.walkT * 8.5) % 8; st.blink = false; }
-    else { st.frame = Math.floor(t * 1.1 + a.ph) % 2; st.side = a.sideT > 0; }
+    else { st.frame = Math.floor(t * 1.1 + a.ph) % 2; }
     return getSprite(a.kind, st);
   };
 
