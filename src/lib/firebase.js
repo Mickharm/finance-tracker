@@ -5,15 +5,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager
 } from 'firebase/firestore';
-
-const firebaseConfig = {
-  apiKey: "AIzaSyAZwgJfZqiej9DOl42a2pLoN7sio3dr9vk",
-  authDomain: "accounting-assistant-12f5f.firebaseapp.com",
-  projectId: "accounting-assistant-12f5f",
-  storageBucket: "accounting-assistant-12f5f.firebasestorage.app",
-  messagingSenderId: "334790576786",
-  appId: "1:334790576786:web:61f27c567113f70a3bf44b"
-};
+import { firebaseConfig, appId, LEDGER_ID } from './firebaseConfig';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -23,7 +15,5 @@ const auth = getAuth(app);
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 });
-const appId = 'finance-tracker-production';
-const LEDGER_ID = 'Mick';
 
 export { auth, db, appId, LEDGER_ID };

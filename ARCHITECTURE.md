@@ -242,8 +242,14 @@ setIsModalOpen(false);
 - 使用者用 `signInAnonymously` 匿名登入（每台裝置一個匿名 UID），但資料都讀寫
   `ledgers/Mick` 這一份共用帳本（`LEDGER_ID`），兩人資料即時互通。
 - 區分「誰的」靠資料欄位：支出 `payer`、收入 `owner`（`'myself'`=士程、`'partner'`=佳欣）。
-- ⚠️ 安全性現況：知道 firebaseConfig（就在 bundle 裡）的任何人都能匿名登入讀寫此帳本。
-  待辦：Firestore Rules 改 UID 白名單。
+- **開啟保護**（2026-12，`lib/lock.js`、`components/LockScreen.jsx`）：裝置第一次打開先選記帳人、輸入 4 位數密碼；
+  解鎖前不掛載 AppContent（不登入、不讀帳本）。解鎖後記在 localStorage `ft-unlocked`，之後打開不再問；
+  同時把 `ft-device-payer` 設成解鎖的人。預算設定頁「鎖上這台裝置」可清掉。連錯 5 次等 30 秒。
+  - 密碼**不在程式碼裡**（repo 公開），`settings/app_lock` 只存 `pinHash.{myself,partner}`
+    ＝ SHA-256(`finance-tracker|{who}|{pin}`)（`lib/pinHash.js`，自寫 SHA-256，http 區網測試也能用）。
+  - 設定／更換：`node tools/set-pin.mjs <士程> <佳欣>`；只核對加 `--check`。
+- ⚠️ 安全性現況：開啟保護只擋「拿到網址的人」打開畫面；知道 firebaseConfig（就在 bundle 裡）又會寫程式的人
+  仍能匿名登入直接讀寫此帳本，4 位數的雜湊也能被暴力試出。真正防護要靠 Firestore Rules（UID 白名單），尚未做。
 
 ### 5.7 Deep Links（主畫面捷徑）
 - `manifest.webmanifest` 的 `shortcuts`（Android 長按圖示；iOS 尚不支援）。

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Sparkles, Smartphone, Check, KeyRound } from 'lucide-react';
+import { Sparkles, Smartphone, Check, KeyRound, LockKeyhole } from 'lucide-react';
+import { lockDevice } from '../lib/lock';
 import { budgetPlan, FLEX_DEFAULT } from '../lib/budget';
 import { backtestClassifier, getDevicePayer, setDevicePayer } from '../lib/quickAdd';
 import { fmt, PEOPLE } from '../lib/format';
@@ -147,7 +148,7 @@ const BucketTitle = ({ tone, children }) => <span className="flex items-center g
 const Hint = ({ children }) => <p className="text-xs text-slate-500 px-2 -mt-1 mb-2.5 leading-relaxed">{children}</p>;
 
 // 3.0 預算設定：總預算 → 彈性 → 固定 → 年度 → 每月分類 → 分類準確度 → 這支手機
-const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onSaveGroups, onSaveRecurring, requestDelete }) => {
+const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onSaveGroups, onSaveRecurring, requestDelete, requestConfirmation }) => {
   const plan = budgetPlan(settings, flexMonthly);
   const [flexDraft, setFlexDraft] = useState(null);
   const [bt, setBt] = useState(null);
@@ -311,6 +312,11 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
             );
           })}
         </div>
+        {/* 開啟保護（lib/lock.js）：這台裝置解鎖過就不再問密碼；手機要借人或換人用時可以鎖回去 */}
+        <button type="button" onClick={() => requestConfirmation({ title: '鎖上這台裝置？', message: '鎖上之後，下次打開要重新選人並輸入密碼。', confirmText: '鎖上', onConfirm: () => { lockDevice(); window.location.reload(); } })}
+          className="btn btn-glass w-full h-11 mt-3 text-sm">
+          <LockKeyhole className="w-4 h-4" strokeWidth={2.2} />鎖上這台裝置
+        </button>
       </Section>
 
       {sheet?.kind === 'cat' && (

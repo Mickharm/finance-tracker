@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, Plus, CalendarDays, House, Settings as Setti
 import { ToastProvider, useToast } from './components/Toast';
 import QuickAddSheet from './components/QuickAddSheet';
 import { ConfirmationModal, LoadingScreen } from './components/ui';
+import LockScreen from './components/LockScreen';
+import { isUnlocked } from './lib/lock';
 import { DEFAULT_SETTINGS } from './lib/constants';
 import { Aurora, Segmented } from './components/glass';
 import { PixelLife } from './components/pixelScene';
@@ -139,14 +141,6 @@ function AppContent() {
     const loaded = coreStates.filter(Boolean).length;
     return (loaded / coreStates.length) * 100;
   }, [loadingStates.auth, loadingStates.settings, loadingStates.transactions]);
-
-  // Remove HTML pre-loader on mount
-  useEffect(() => {
-    const preLoader = document.getElementById('pre-loader');
-    if (preLoader) preLoader.remove();
-    // React 成功掛載 — 重置看門狗旗標（見 index.html），下次異常仍可自救
-    try { sessionStorage.removeItem('pl-reloaded'); } catch { /* ignore */ }
-  }, []);
 
   const handleLoadingDone = useCallback(() => {
     setAppPhase('ready');
@@ -662,6 +656,7 @@ function AppContent() {
                 onSaveGroups={(g, type) => { updateSettings(g, type); showToast('已更新分類'); }}
                 onSaveRecurring={(items) => { handleSaveRecurring(items); showToast('已更新固定支出'); }}
                 requestDelete={requestDelete}
+                requestConfirmation={requestConfirmation}
               />
             )}
             </div>
@@ -761,10 +756,33 @@ function AppContent() {
   );
 }
 
+// 開啟保護（見 lib/lock.js）：這台裝置還沒解鎖過就先顯示 LockScreen，
+// 解鎖前不掛載 AppContent，所以不會登入、也不會讀任何帳本資料。
+function LockGate() {
+  const [unlocked, setUnlocked] = useState(isUnlocked);
+
+  // Remove HTML pre-loader on mount（放在這裡：鎖定畫面也要拿掉，否則 index.html 的看門狗 12 秒後會重整）
+  useEffect(() => {
+    const preLoader = document.getElementById('pre-loader');
+    if (preLoader) preLoader.remove();
+    // React 成功掛載 — 重置看門狗旗標（見 index.html），下次異常仍可自救
+    try { sessionStorage.removeItem('pl-reloaded'); } catch { /* ignore */ }
+  }, []);
+
+  if (!unlocked) {
+    return (
+      <div className="relative mx-auto max-w-md h-[100dvh] overflow-hidden text-slate-900 tabular-nums shadow-2xl">
+        <LockScreen onUnlock={() => setUnlocked(true)} />
+      </div>
+    );
+  }
+  return <AppContent />;
+}
+
 export default function App() {
   return (
     <ToastProvider>
-      <AppContent />
+      <LockGate />
     </ToastProvider>
   );
 }
