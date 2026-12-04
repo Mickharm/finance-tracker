@@ -328,4 +328,5 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
 ### 生活記帳盤點表（Google 試算表，2026-12）
 - `tools/ledger-sheet/Code.gs`：貼進 Google 試算表的 Apps Script。每天 6 點（Asia/Taipei）用匿名身分經 Firestore REST 唯讀讀取帳本，重建「YYYY 盤點」「YYYY 明細」分頁；「筆記」分頁只建立一次，不覆蓋。
 - 歸桶與年度預算的規則和 `src/lib/budget.js` 相同（改了那邊要一起改這裡）。沒有分類設定的年份沿用前幾年的 `config_{year}`。
+- 「補記」分頁（只建立一次）：App 裡沒有、但要算進盤點的支出，每次更新併進對應年份；明細的「來源」欄標「補記」。
 - 匿名身分存在 Apps Script 的「指令碼屬性」（refreshToken、uid），每天沿用同一個。日後若把 Firestore Rules 改成 UID 白名單，要把這個 uid 加進去。

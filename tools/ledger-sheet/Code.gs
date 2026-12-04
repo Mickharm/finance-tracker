@@ -6,6 +6,7 @@
 //   「YYYY 盤點」：每個分類 × 12 個月的花費、預算、累計結餘；每月合計（固定／彈性／年度）、圖表、單筆大額支出
 //   「YYYY 明細」：這一年的每一筆支出，可以篩選
 //   「筆記」　　：只在第一次建立，之後不會被覆蓋——月份標記（過年、稅務…）與年度檢討寫在這裡
+//   「補記」　　：只在第一次建立，之後不會被覆蓋——App 裡沒有、但要算進盤點的支出寫在這裡
 // 只會改上面這幾個分頁，試算表裡其他分頁（例如舊的「花費_24」）不會動。只讀資料庫，不會寫入。
 //
 // 第一次設定：
@@ -33,6 +34,7 @@ const COLOR = {
   fixedInk: '#4E5F80', flexInk: '#5F7A35', annualInk: '#8A6420',
 };
 const NOTES_SHEET = '筆記';
+const EXTRA_SHEET = '補記';
 
 // ─── 選單與設定 ─────────────────────────────────────────────────────────
 function onOpen() {
@@ -61,13 +63,14 @@ function refreshAll() {
     const years = [];
     for (let y = thisYear; y >= CFG.firstYear; y--) years.push(y);
     const notes = readNotes_(ss, years);
+    const extras = readExtras_(ss);
     const token = idToken_();
     let pos = 0;                                              // 新建的分頁放在哪裡：最新的年份排最前面
     const place = (name) => { const sh = sheetFor_(ss, name, pos); pos = sh.getIndex(); return sh; };
     years.forEach((year) => {
       const cfg = yearSettings_(token, year);
       const flex = fsGet_(token, `settings/budget_v2_${year}`);
-      const txs = fsYear_(token, year);
+      const txs = fsYear_(token, year).concat(extras.filter((t) => t.date.slice(0, 4) === String(year)));
       const model = buildYear_(year, txs, cfg, Number(flex && flex.flexMonthly) || CFG.flexDefault, today, notes);
       renderSummary_(place(`${year} 盤點`), model, stamp);
       renderLedger_(place(`${year} 明細`), model, stamp);
@@ -197,19 +200,25 @@ function buildYear_(year, txs, cfg, flexMonthly, today, notes) {
     if (!row) {
       const gname = norm(t.group) || '（沒有群組）';
       row = mkRow(key, norm(t.category) || '（沒有分類）', 0);
-      if (!otherGroups[gname]) { otherGroups[gname] = { name: gname, rows: [] }; otherSection.groups.push(otherGroups[gname]); }
-      otherGroups[gname].rows.push(row);
+      const sec = t.type === 'annual' ? annualSection : monthlySection;
+      const home = sec.groups.find((x) => norm(x.name) === gname);
+      if (home) home.rows.push(row);
+      else {
+        if (!otherGroups[gname]) { otherGroups[gname] = { name: gname, rows: [] }; otherSection.groups.push(otherGroups[gname]); }
+        otherGroups[gname].rows.push(row);
+      }
     }
     row.months[m] += a; row.total += a;
-    ledger.push({ date: t.date, payer: t.payer === 'partner' ? CFG.people.partner : CFG.people.myself, bucket: { fixed: '固定', flex: '彈性', annual: '年度' }[b], group: norm(t.group), category: norm(t.category), note: norm(t.note), amount: a });
+    ledger.push({ date: t.date, source: t.extra ? '補記' : 'App', payer: t.extra ? (t.payerName || '') : t.payer === 'partner' ? CFG.people.partner : CFG.people.myself, bucket: { fixed: '固定', flex: '彈性', annual: '年度' }[b], group: norm(t.group), category: norm(t.category), note: norm(t.note), amount: a });
   });
 
   const total = months.reduce((s, v) => s + v, 0);
+  const extraTotal = ledger.filter((t) => t.source === '補記').reduce((s, t) => s + t.amount, 0);
   const yearBudget = fixedMonthly * 12 + flexMonthly * 12 + annualBudget;
   const labels = zeros().map((_, i) => (notes[`${year}-${i + 1}`] || ''));
   const big = ledger.filter((t) => t.amount >= CFG.bigItem).sort((x, y) => y.amount - x.amount);
   const sections = [monthlySection, annualSection, otherSection].filter((s) => s.groups.length);
-  return { year, elapsed, total, avg: elapsed ? total / elapsed : 0, yearBudget, fixedMonthly, flexMonthly, annualBudget, months, buckets, sections, big, ledger, labels };
+  return { year, elapsed, total, extraTotal, avg: elapsed ? total / elapsed : 0, yearBudget, fixedMonthly, flexMonthly, annualBudget, months, buckets, sections, big, ledger, labels };
 }
 
 // ─── 畫到試算表 ───────────────────────────────────────────────────────────
@@ -255,7 +264,7 @@ function renderSummary_(sh, m, stamp) {
   const NF_REM = '#,##0;-#,##0';
   const remFc = (v) => (v < 0 ? COLOR.over : COLOR.ink);
   g.add([`${m.year} 年生活記帳盤點`], { bold: true });
-  g.add([`年總花費 ${money_(m.total)}・每月平均 ${money_(m.avg)}（1–${m.elapsed || 12} 月）・年度預算 ${money_(m.yearBudget)}（已用 ${m.yearBudget ? Math.round((m.total / m.yearBudget) * 100) : 0}%）`]);
+  g.add([`年總花費 ${money_(m.total)}・每月平均 ${money_(m.avg)}（1–${m.elapsed || 12} 月）・年度預算 ${money_(m.yearBudget)}（已用 ${m.yearBudget ? Math.round((m.total / m.yearBudget) * 100) : 0}%）${m.extraTotal ? `・其中補記 ${money_(m.extraTotal)}` : ''}`]);
   g.add([`最後更新 ${stamp}・每天自動更新，請不要在這張表打字（月份標記與檢討寫在「${NOTES_SHEET}」分頁）`], { fc: COLOR.soft });
   const HEAD = 4;
   g.add(['', '預算', '1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月', '合計', '結餘'], { bg: COLOR.head, fc: COLOR.gold, bold: true });
@@ -293,7 +302,7 @@ function renderSummary_(sh, m, stamp) {
   g.add([]);
   g.add([`單筆 ${comma_(CFG.bigItem)} 以上`, '金額', '日期', '', '備註・群組・記帳人'], { bold: true, bg: COLOR.section });
   if (!m.big.length) g.add(['　（沒有）'], { fc: COLOR.mute });
-  m.big.forEach((t) => g.add([`　${t.category}`, Math.round(t.amount), t.date.slice(5).replace('-', '/'), '', `${t.note || '（沒有備註）'}・${t.group}・${t.payer}`], { nfAt: { 2: '@' } }));
+  m.big.forEach((t) => g.add([`　${t.category}`, Math.round(t.amount), t.date.slice(5).replace('-', '/'), '', `${t.note || '（沒有備註）'}・${t.group}${t.payer ? `・${t.payer}` : ''}${t.source === '補記' ? '（補記）' : ''}`], { nfAt: { 2: '@' } }));
   g.write(sh);
 
   // 右邊：每月三桶的小表＋堆疊長條圖
@@ -320,19 +329,20 @@ function renderSummary_(sh, m, stamp) {
 }
 
 function renderLedger_(sh, m, stamp) {
-  const W = 8;
+  const W = 9;
   const g = grid_(W);
   const total = m.ledger.reduce((s, t) => s + t.amount, 0);
   g.add([`${m.year} 年明細`], { bold: true });
   g.add([`共 ${m.ledger.length} 筆・合計 ${money_(total)}・最後更新 ${stamp}・點標題列的篩選圖示可以只看某個分類、某個人或某個月`], { fc: COLOR.soft });
   const HEAD = 3;
-  g.add(['日期', '月', '記帳人', '歸類', '群組', '分類', '備註', '金額'], { bg: COLOR.head, fc: COLOR.gold, bold: true });
-  m.ledger.forEach((t) => g.add([t.date, `${Number(t.date.slice(5, 7))}月`, t.payer, t.bucket, t.group, t.category, t.note, Math.round(t.amount)], { nfAt: { 0: '@', 1: '@', 6: '@' } }));
+  g.add(['日期', '月', '記帳人', '歸類', '群組', '分類', '備註', '金額', '來源'], { bg: COLOR.head, fc: COLOR.gold, bold: true });
+  m.ledger.forEach((t) => g.add([t.date, `${Number(t.date.slice(5, 7))}月`, t.payer, t.bucket, t.group, t.category, t.note, Math.round(t.amount), t.source],
+    { nfAt: { 0: '@', 1: '@', 6: '@' }, bg: t.source === '補記' ? COLOR.group : null }));
   g.write(sh);
   sh.getRange(1, 1).setFontSize(15);
   sh.getRange(HEAD, 1, Math.max(1, m.ledger.length + 1), W).createFilter();
   sh.setFrozenRows(HEAD);
-  sh.setColumnWidth(1, 96); sh.setColumnWidth(2, 48); sh.setColumnWidth(3, 60); sh.setColumnWidth(4, 52); sh.setColumnWidth(5, 120); sh.setColumnWidth(6, 110); sh.setColumnWidth(7, 240); sh.setColumnWidth(8, 84);
+  sh.setColumnWidth(1, 96); sh.setColumnWidth(2, 48); sh.setColumnWidth(3, 60); sh.setColumnWidth(4, 52); sh.setColumnWidth(5, 120); sh.setColumnWidth(6, 110); sh.setColumnWidth(7, 240); sh.setColumnWidth(8, 84); sh.setColumnWidth(9, 52);
   sh.setTabColor(COLOR.flex);
 }
 
@@ -366,6 +376,41 @@ function readNotes_(ss, years) {
     r.setValues(add);
     sh.getRange(Math.max(last, 3) + 1, 1, add.length, 2).setNumberFormat('0');
   }
+  return out;
+}
+
+// 「補記」分頁：沒有就建立；每次更新時讀出來，併進對應年份的盤點與明細。
+// 日期可以只填到月（2026-06）；類型填「月度」或「年度」（空白當年度）；記帳人可以空白。
+function readExtras_(ss) {
+  let sh = ss.getSheetByName(EXTRA_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(EXTRA_SHEET, ss.getSheets().length);
+    sh.getRange(1, 1, 1, 1).setValues([['補記（App 裡沒有、但要算進盤點的支出；這張表不會被自動更新覆蓋）']]);
+    sh.getRange(3, 1, 1, 7).setValues([['日期', '類型', '群組', '分類', '備註', '金額', '記帳人']]);
+    sh.getRange(1, 1).setFontWeight('bold'); sh.getRange(1, 1).setFontSize(15);
+    const h = sh.getRange(3, 1, 1, 7); h.setBackground(COLOR.head); h.setFontColor(COLOR.gold); h.setFontWeight('bold');
+    sh.setFrozenRows(3);
+    sh.setColumnWidth(1, 96); sh.setColumnWidth(2, 52); sh.setColumnWidth(3, 110); sh.setColumnWidth(4, 110); sh.setColumnWidth(5, 300); sh.setColumnWidth(6, 84); sh.setColumnWidth(7, 60);
+    sh.setTabColor(COLOR.annual);
+  }
+  const tz = ss.getSpreadsheetTimeZone();
+  const last = sh.getLastRow();
+  const vals = last > 3 ? sh.getRange(4, 1, last - 3, 7).getValues() : [];
+  const out = []; const skipped = [];
+  vals.forEach((r, i) => {
+    if (r.every((v) => String(v).trim() === '')) return;
+    let date = '';
+    if (Object.prototype.toString.call(r[0]) === '[object Date]') date = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');      // 試算表的日期格子
+    else { const mt = /^(\d{4})[-/.](\d{1,2})(?:[-/.](\d{1,2}))?/.exec(String(r[0]).trim()); if (mt) date = `${mt[1]}-${('0' + mt[2]).slice(-2)}-${('0' + (mt[3] || '1')).slice(-2)}`; }
+    const amount = typeof r[5] === 'number' ? r[5] : Number(String(r[5]).replace(/[,$\s]/g, ''));
+    const month = Number(date.slice(5, 7));
+    if (!date || !(month >= 1 && month <= 12) || !Number.isFinite(amount) || String(r[5]).trim() === '') { skipped.push(i + 4); return; }
+    out.push({ extra: true, date, type: String(r[1]).trim() === '月度' ? 'monthly' : 'annual', group: String(r[2]).trim(), category: String(r[3]).trim(), note: String(r[4]).trim(), amount, payerName: String(r[6]).trim() });
+  });
+  sh.getRange(2, 1, 1, 1).setValues([[skipped.length
+    ? `⚠️ 第 ${skipped.join('、')} 列的日期或金額沒填好，還沒算進盤點。日期可以只填到月，例如 2026-06。`
+    : '日期可以只填到月（例如 2026-06）；類型填「月度」或「年度」（空白當年度）。改完按上方選單「記帳 → 立即更新」。']]);
+  sh.getRange(2, 1).setFontColor(skipped.length ? COLOR.over : COLOR.soft);
   return out;
 }
 
