@@ -324,3 +324,8 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
 - 配色是一套和色：墨 #2B2622、金 #C0963F；抹茶（emerald）、藍（blue＝士程）、藍鼠（indigo＝固定）、山吹（amber＝年度、今天）、柿（orange＝吃緊）、朱（red＝超支）、紅梅（rose＝佳欣）。Tailwind 的色名沿用，色值換掉。
 - 裝水的容器一律是玻璃球（`Vessel`，傳 size）；超支時主卡標題改「本月已超支」、數字是朱色的正數（不顯示負號）。
 - 卡片不做後方模糊（背景會動，效能考量）；舞台不攔觸控，點小人用座標判斷。記一筆會發出 `pixel:spend` 事件讓舞台撒金幣。
+
+### 生活記帳盤點表（Google 試算表，2026-12）
+- `tools/ledger-sheet/Code.gs`：貼進 Google 試算表的 Apps Script。每天 6 點（Asia/Taipei）用匿名身分經 Firestore REST 唯讀讀取帳本，重建「YYYY 盤點」「YYYY 明細」分頁；「筆記」分頁只建立一次，不覆蓋。
+- 歸桶與年度預算的規則和 `src/lib/budget.js` 相同（改了那邊要一起改這裡）。沒有分類設定的年份沿用前幾年的 `config_{year}`。
+- 匿名身分存在 Apps Script 的「指令碼屬性」（refreshToken、uid），每天沿用同一個。日後若把 Firestore Rules 改成 UID 白名單，要把這個 uid 加進去。
