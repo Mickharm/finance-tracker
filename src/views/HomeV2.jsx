@@ -231,8 +231,8 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
           <div className="grid grid-cols-3 gap-2 mt-4">
             {bucketRows.map((b) => {
               const p = b.budget > 0 ? b.used / b.budget : 0;
-              const over = b.used > b.budget;
-              const tight = !over && yearPct !== null && p >= 0.9 && p > yearPct;      // 快用完了，而且走在時間前面
+              const over = b.used > b.budget * 1.005;      // 超出不到 0.5% 當作剛好用完，不亮紅色
+              const tight = !over && b.key !== 'fixed' && yearPct !== null && p >= 0.9 && p > yearPct;      // 快用完了，而且走在時間前面（固定支出本來就會剛好用完，不提醒）
               return (
                 <div key={b.key} className="min-w-0 flex flex-col items-center">
                   <Vessel tone={over ? 'red' : tight ? 'orange' : 'emerald'} pct={p} size={84} value={Math.round(p * 100)} unit="%" />

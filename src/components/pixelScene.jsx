@@ -25,6 +25,9 @@ const SINK_MS = 480;      // 舞台淡出下沉要多久（index.css 的 .px-doc
 // 離最上面或最下面多近才叫出舞台、多遠才收起來（px）。兩個數字分開，停在邊界附近才不會一直閃
 const NEAR_IN = 8;
 const NEAR_OUT = 40;
+// 風景往上收多少：收掉的只是最上面空的天空，「今天」才會在第一眼看得到的地方。
+// 高的螢幕（852pt 以上）少收一點，最多少收 40；總覽上方留的空白用同一條算式（index.css 的 --lift）
+const liftFor = (h) => 60 - Math.max(0, Math.min(40, (h - 852) / 2));
 // 總覽往下捲：從第幾 px 開始、再捲多少就褪完、最多褪多少
 const VEIL = { from: 24, over: 200, max: 0.82 };
 
@@ -66,14 +69,14 @@ const runScene = ({ box, worldCanvas, veil, probe, dock, stageCanvas, want }) =>
     if (stage.moss && stage.moss !== moss) { moss = stage.moss; root.style.setProperty('--moss', moss); }
   };
 
-  // 寬高看容器。矮螢幕的風景往上移一點（最多 60pt），總覽上方留的空白也縮一樣多（index.css 的 .scene-gap），
+  // 寬高看容器。風景往上收多少，總覽上方的空白就少留多少（index.css 的 .scene-gap），
   // 鹿才會一直站在第一張卡的上緣附近
   const layout = () => {
     const w = root.clientWidth; const h = root.clientHeight;
     if (!w || !h || (w === w0 && Math.abs(h - h0) < 2)) return;
     w0 = w; h0 = h;
     const safe = probe.offsetHeight;
-    world.resize(w, h, safe + Math.max(-60, Math.min(0, (h - 844) / 2)), safe);
+    world.resize(w, h, safe - liftFor(h), safe);
     stage.resize(w);
     for (const c of [worldCanvas, stageCanvas]) { c.style.width = `${c.width * PX}px`; c.style.height = `${c.height * PX}px`; }
     stageCanvas.style.top = `${-stage.head}px`;       // 舞台的圖上面多留的那一段，往上超出 .px-dock

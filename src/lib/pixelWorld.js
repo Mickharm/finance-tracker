@@ -343,6 +343,8 @@ const OVER_ODDS = { ok: 0, warn: 0.3, over: 0.7 }      // 不夠用的時候，�
 const any = (list) => list[Math.floor(Math.random() * list.length)]
 // 呼吸：整個人沉一格，只有最下面這幾列不動（人是膝蓋以下，貓是腳；坐在紙箱裡的時候整個箱子都不動）
 const KEEP = { him: 12, her: 12, cat: 8, box: 15 }
+// 對話框放在頭旁邊時，離頭的中心往右幾格、從頭頂往下幾格
+const BESIDE = { x: 7, y: 11 }
 // 腳下的影子有多寬（一半，格）。貓趴著玩、低頭吃、坐在紙箱裡的時候身體攤得比較開，影子也要跟著寬，才不會像浮著
 const SHADE = { him: 7, her: 7, cat: 9, standSide: 11, standTailUp: 12, box: 12, coinPlay: 16, coinPlay2: 16, eat: 16, eat2: 16 }
 
@@ -525,7 +527,9 @@ function makeStage (canvas) {
       const hx = a.isCat ? (a.pose === 'sleep' ? x0 + (a.dir > 0 ? s.w - 8 : 4) : A(a.x) + a.dir * 5) : A(a.x)
       // 貓的對話框剛好在人臉的高度：有人在那裡就先不畫，不要蓋住臉
       if (a.isCat && [him, her].some((p) => p.x > hx * PX - 16 && p.x < (hx + b.width) * PX + 14)) return
-      bx.drawImage(b, hx - 1, Math.max(0, y0 - b.height + (a.isCat ? 2 : 0) - pop))
+      // 人的對話框在頭的右上側，只比頭高一點點，才不會蓋到舞台上面的卡片；右邊站著另一個人就改放頭頂
+      const beside = !a.isCat && ![him, her].some((p) => p !== a && p.x > a.x && p.x < a.x + (BESIDE.x + b.width + 10) * PX)
+      bx.drawImage(b, beside ? hx + BESIDE.x : hx - 1, Math.max(0, y0 - b.height + (a.isCat ? 2 : beside ? BESIDE.y : 0) - pop))
     })
 
     if (!sky) { ctx.fillStyle = SHADOW; shadows.forEach(([x, y, n]) => ctx.fillRect(x, y, n, 1)); ctx.drawImage(buf, 0, 0); return }
