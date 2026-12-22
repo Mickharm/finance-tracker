@@ -393,7 +393,8 @@ function makeStage (canvas) {
   const say = (a, kind, dur = 1.9, delay = 0) => { a.emote = { kind, t: -delay, dur } }
   const half = (a) => (a.isCat ? 22 : 18)
   const goto = (a, x) => { a.tx = clamp(x, half(a) + 4, W - half(a) - 4); a.dir = a.tx >= a.x ? 1 : -1; a.state = 'walk'; a.pose = 'walk'; a.sideT = 0 }
-  const jump = (a, kind = 'note') => { if (a.y === 0) a.vy = -150; if (a.isCat) a.act = null; if (a.state !== 'walk') { a.state = 'idle'; a.pose = 'stand'; a.timer = 1.4; a.sideT = 0 } say(a, kind, 1.5) }
+  // 跳大約 12pt、落地了對話框才出來：再高的話，頭和對話框會碰到舞台上面的金額
+  const jump = (a, kind = 'note') => { if (a.y === 0) a.vy = -120; if (a.isCat) a.act = null; if (a.state !== 'walk') { a.state = 'idle'; a.pose = 'stand'; a.timer = 1.4; a.sideT = 0 } say(a, kind, 1.5, 0.36) }
   const perform = (a, act, secs) => { a.state = 'act'; a.pose = 'stand'; a.sideT = 0; a.act = act; a.timer = secs; if (act.think) say(a, any(act.think), secs - 0.6, 0.5) }
 
   function buildGround () {
@@ -570,10 +571,10 @@ function makeStage (canvas) {
   }
   const hit = (x, y) => { let best = null; actors.forEach((a) => { const hgt = a.isCat ? 44 : 72; if (Math.abs(x - a.x) < half(a) && y > foot - hgt && y < foot + 10 && (!best || Math.abs(x - a.x) < Math.abs(x - best.x))) best = a }); return best }
   const setMood = (m) => { mood = m in OVER_ODDS ? m : 'ok' }
-  // 記一筆成功：跳起來，8 枚金幣往兩邊灑開，落地後舉著一枚；貓醒著的話，坐著舉起手（招財）
+  // 記一筆成功：跳起來，8 枚金幣往兩邊灑開（最高只到頭頂，不蓋到上面的金額），落地後舉著一枚；貓醒著的話，坐著舉起手（招財）
   const burst = (who = him) => {
     who.want = null; jump(who, 'coin'); perform(who, ACTS[who.kind].spend, 2.6)
-    for (let i = 0; i < 8; i++) coins.push({ x: who.x, y: foot - 60, vx: (i - 3.5) * 24 + rnd(-8, 8), vy: rnd(-270, -165), t: rnd(0, 0.42), deep: rnd(-6, 5), landed: false })
+    for (let i = 0; i < 8; i++) coins.push({ x: who.x, y: foot - 50, vx: (i - 3.5) * 27 + rnd(-8, 8), vy: rnd(-205, -130), t: rnd(0, 0.42), deep: rnd(-6, 5), landed: false })
     if (['sit', 'idle', 'act'].includes(cat.state)) perform(cat, ACTS.cat.spend, 2.4)
   }
   return { resize, update, draw, hit, jump, setMood, burst, him, her, cat, get foot () { return foot }, get head () { return STAGE.head * PX }, get fog () { return fog }, get moss () { return mossNow || (Array.isArray(moss) ? css(moss) : '') } }

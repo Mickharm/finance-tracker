@@ -5,7 +5,7 @@ const { useState, useCallback } = React;
 const ToastContext = React.createContext({ showToast: () => {} });
 const useToast = () => React.useContext(ToastContext);
 
-// 提示條：一條黑漆的膠囊（出錯是朱漆），從導覽列上方彈出來，不攔點擊。
+// 提示條：一條黑漆的膠囊（出錯是朱漆），不攔點擊。總覽放在頁首下面的風景上，其他頁在導覽列上方（index.css 的 .toasts）。
 // showToast('已記下')；第二個參數給 'error' 就是出錯的樣子
 const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);

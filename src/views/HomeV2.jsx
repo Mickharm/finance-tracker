@@ -107,7 +107,7 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
 
       {/* ── 本月還能花：大數字＋裝著「剩餘額度」的玻璃球。
              矮的手機（short:）間距收一點，下面「今天」兩個人的金額才不會被舞台蓋到 */}
-      <Card leaf tint={status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-orange' : ''} className="short:mb-4">
+      <Card leaf tint={status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-orange' : ''} className="short:mb-4 tiny:mb-10">
         <div className="flex items-center gap-1.5 text-[13px] leading-none font-semibold">
           <span className={flexLeft < 0 ? 'text-red-700' : 'text-slate-500'}>{flexLeft < 0 ? (isCurrentMonth ? '本月已超支' : `${monthIdx + 1} 月超支`) : isCurrentMonth ? '本月還能花' : `${monthIdx + 1} 月彈性結餘`}</span>
           <span className="text-slate-500" aria-hidden="true">·</span>

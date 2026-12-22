@@ -51,7 +51,7 @@ const runScene = ({ box, worldCanvas, veil, probe, dock, stageCanvas, want }) =>
   let sky = null; let pale = 0; let paintedAt = 0; let fog = ''; let moss = '';      // pale：0 清楚、1 很淡
   let worldT = 1.5; let stageT = 1.5;                  // 兩個時鐘：風景停住時它的時鐘也停，雲才不會每分鐘跳一段
   let raf = 0; let last = 0; let frame = 0;
-  let near = true; let shown = false; let hiddenAt = -Infinity;
+  let near = true; let shown = false; let hiddenAt = -Infinity; let toastAt = '';
   let cheer = false; let cheerTimer = 0; let watched = null;
 
   const main = () => root.querySelector('main');
@@ -93,9 +93,10 @@ const runScene = ({ box, worldCanvas, veil, probe, dock, stageCanvas, want }) =>
   const place = () => {
     const { clear, paused, stage: wanted } = want.current;
     const on = wanted && !paused && (clear || near);
+    const now = clear ? 'clear' : on ? 'on' : 'off';
+    if (now !== toastAt) { toastAt = now; document.documentElement.dataset.stage = now; }      // 提示條放哪裡（index.css 的 .toasts）
     if (on === shown) return;
     shown = on; dock.dataset.on = String(on);
-    document.documentElement.dataset.stage = on ? 'on' : 'off';      // 提示條要讓到小人的頭上（index.css 的 .toasts）
     if (!on) hiddenAt = performance.now();
   };
   const fading = () => pale !== (want.current.clear ? 0 : 1);
