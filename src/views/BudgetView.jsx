@@ -119,7 +119,7 @@ const FixedSheet = ({ initial, year, monthlyCats, onSave, onDelete, onClose }) =
     onSave({ ...rest, ...(from ? { from } : {}), ...(until ? { until } : {}), id: initial.id || String(Date.now()), name: f.name.trim(), amount: Number(f.amount), day: String(Math.min(31, Math.max(1, Number(f.day) || 1))) });
   };
   return (
-    <Sheet title={initial.id ? '修改固定支出' : '新增固定支出'} onClose={onClose} submitDisabled={!ok}
+    <Sheet title={initial.id ? '編輯固定支出' : '新增固定支出'} onClose={onClose} submitDisabled={!ok}
       onSubmit={submit}
       onDelete={initial.id ? onDelete : undefined}>
       <Field label="名稱（也是自動入帳時的備註）">
@@ -183,10 +183,10 @@ const GeminiPanel = ({ transactions, settings, year }) => {
             {!test || test.error ? (
               <>
                 {test?.error && <p className="mb-2.5 text-[14px] leading-normal font-medium text-red-700">{test.error}</p>}
-                <button type="button" onClick={run} className="btn btn-glass w-full h-11 text-[15px]">AI 回測（同時測試金鑰）</button>
+                <button type="button" onClick={run} className="btn btn-glass w-full h-11 text-[15px]">測試 AI 分類（順便檢查金鑰）</button>
                 <Note>拿今年猜不出分類的備註（最多 40 則）問 Gemini 一次，和你們實際選的比對。</Note>
               </>
-            ) : test.loading ? <p className="flex items-center justify-center gap-2.5 h-11 text-[14px] font-medium text-slate-500" role="status">Gemini 回測中<span className="wait-dots" aria-hidden="true"><i /><i /><i /></span></p> : test.total === 0 ? (
+            ) : test.loading ? <p className="flex items-center justify-center gap-2.5 h-11 text-[14px] font-medium text-slate-500" role="status">Gemini 測試中<span className="wait-dots" aria-hidden="true"><i /><i /><i /></span></p> : test.total === 0 ? (
               <p className="text-[14px] leading-normal font-medium text-slate-500">今年每一則備註都分得出來，可以之後再測。</p>
             ) : (
               <div className="space-y-2">
@@ -383,10 +383,10 @@ const BudgetView = ({ year, thisYear, onYearChange, loaded, carriedFrom, setting
         <Card>
           <p className="text-[14px] leading-normal font-medium text-slate-500">拿今年每一筆有備註的紀錄，假裝還沒記過它，看自動分類會選什麼，再和你們實際選的比對。</p>
           {!bt ? (
-            <button type="button" onClick={() => setBt(backtestClassifier(transactions, settings, `${year}-01-01`))} className="btn btn-glass mt-3.5 w-full h-11 text-[15px]">開始回測</button>
+            <button type="button" onClick={() => setBt(backtestClassifier(transactions, settings, `${year}-01-01`))} className="btn btn-glass mt-3.5 w-full h-11 text-[15px]">測一次準確度</button>
           ) : (
             <div className="mt-3.5 pt-3.5 space-y-2 fade-up" style={RULE}>
-              <StatLine label="回測筆數">{bt.total.toLocaleString()}</StatLine>
+              <StatLine label="測了幾筆">{bt.total.toLocaleString()}</StatLine>
               <StatLine label="記過同樣的備註">{pctOf(bt.rule, bt.total)}・正確 <span className={bt.rule && bt.ruleOk / bt.rule >= 0.97 ? 'text-emerald-700' : 'text-red-700'}>{pctOf(bt.ruleOk, bt.rule)}</span></StatLine>
               <StatLine label="用猜的（標「？」）">{pctOf(bt.kw, bt.total)}・猜對 {pctOf(bt.kwOk, bt.kw)}</StatLine>
               <StatLine label="沒有把握，請你選">{pctOf(bt.none, bt.total)}</StatLine>
@@ -402,8 +402,8 @@ const BudgetView = ({ year, thisYear, onYearChange, loaded, carriedFrom, setting
         <Card>
           <PersonPick value={devicePayer} onChange={(k) => { setDevicePayer(k); setDp(k); }} />
           {/* 開啟保護（lib/lock.js）：這台裝置解鎖過就不再問密碼；手機要借人或換人用時可以鎖回去 */}
-          <button type="button" onClick={() => requestConfirmation({ title: '鎖上這台裝置？', message: '鎖上之後，下次打開要重新選人並輸入密碼。', confirmText: '鎖上', onConfirm: () => { lockDevice(); window.location.reload(); } })}
-            className="btn btn-glass w-full h-11 mt-3.5 text-[15px]"><UiIcon name="lock" tight />鎖上這台裝置</button>
+          <button type="button" onClick={() => requestConfirmation({ title: '鎖上這支手機？', message: '鎖上之後，下次打開要重新選人並輸入密碼。', confirmText: '鎖上', onConfirm: () => { lockDevice(); window.location.reload(); } })}
+            className="btn btn-glass w-full h-11 mt-3.5 text-[15px]"><UiIcon name="lock" tight />鎖上這支手機</button>
         </Card>
       </Section>
       </>

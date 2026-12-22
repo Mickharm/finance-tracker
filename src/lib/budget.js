@@ -81,7 +81,7 @@ const monthlyAllocation = (settings) => {
 const fixedOnlyCategories = (settings) => new Set(monthlyAllocation(settings).rows
   .filter((r) => r.fixed > 0 && r.flex <= r.budget * 0.1).map((r) => norm(r.category)));
 
-// 三桶的預算。fixed 是「檢視的那個月」有效的固定支出合計，fixedYear 是全年合計。
+// 三桶的預算。fixed 是「檢視的那個月」有效的固定支出合計，fixedByMonth 是 1～12 月各自的，fixedYear 是全年合計。
 // year、month（0–11）選填：沒給年份用設定自己的年份；沒給月份時，今年看這個月、過去的年看 12 月、未來的年看 1 月
 const budgetPlan = (settings, flexMonthly, { year, month } = {}) => {
   const now = new Date();
@@ -91,10 +91,11 @@ const budgetPlan = (settings, flexMonthly, { year, month } = {}) => {
   const items = fixedItems(settings);
   const fixed = fixedOn(items, ym);
   const ranged = items.some((i) => i.from || i.until);
-  const fixedYear = ranged ? monthsOf(y).reduce((s, k) => s + fixedOn(items, k), 0) : fixed * 12;
+  const fixedByMonth = monthsOf(y).map((k) => fixedOn(items, k));
+  const fixedYear = fixedByMonth.reduce((s, n) => s + n, 0);
   const flex = Number(flexMonthly) || FLEX_DEFAULT;
   const annual = annualItems(settings).reduce((s, i) => s + i.budget, 0);
-  return { ym, fixed, fixedYear, ranged, flex, annual, yearTotal: fixedYear + flex * 12 + annual };
+  return { ym, fixed, fixedByMonth, fixedYear, ranged, flex, annual, yearTotal: fixedYear + flex * 12 + annual };
 };
 
 const monthKey = (d) => String(d || '').slice(0, 7);

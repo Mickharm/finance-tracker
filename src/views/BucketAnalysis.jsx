@@ -21,6 +21,7 @@ const BUCKETS = [
 ];
 const TONE_OF = { fixed: 'indigo', flex: 'emerald', annual: 'amber' };
 const PAGE = 40; // 搜尋結果一次顯示幾筆
+const budgetLine = (dir) => `repeating-linear-gradient(${dir}, var(--ink-2) 0 4px, transparent 4px 6px)`; // 圖上的預算虛線
 
 // 把命中的字包成 <mark>，一眼看出是哪裡對上的
 const highlight = (text, query) => {
@@ -113,9 +114,14 @@ const BucketAnalysis = ({ transactions, settings, flexMonthly, onRequestHistory,
   }, [yearAll, trimmed, catObj]);
 
   const months = useMemo(() => yearByMonth(matched, year, isFixed), [matched, year, isFixed]);
-  const monthBudget = plan.fixed + plan.flex;
-  const max = Math.max(1, ...months.map((m) => m.fixed + m.flex + m.annual), searching ? 0 : monthBudget);
-  const flexLine = (monthBudget / max) * 100;
+  // 每個月的預算（固定＋彈性）。固定支出可能年中才開始或結束，所以線是一階一階的：每一階＝從第幾個月起、連續幾個月、多少錢
+  const steps = plan.fixedByMonth.reduce((list, fixed, i) => {
+    const prev = list[list.length - 1]; const sum = fixed + plan.flex;
+    if (prev && prev.sum === sum) prev.n++; else list.push({ i, n: 1, sum });
+    return list;
+  }, []);
+  const max = Math.max(1, ...months.map((m) => m.fixed + m.flex + m.annual), ...(searching ? [] : steps.map((s) => s.sum)));
+  const budgetText = selMonth !== null ? [k(plan.fixed + plan.flex)] : steps.length === 1 ? [k(steps[0].sum)] : steps.map((s) => `${s.i + 1} 月${s.n > 1 ? '起' : ''} ${k(s.sum)}`);
 
   // 目前範圍內的紀錄（全年，或點了某個月）
   const scopeTx = useMemo(() => (selMonth === null ? matched : matched.filter((t) => monthOf(t) === selMonth)), [matched, selMonth]);
@@ -223,14 +229,31 @@ const BucketAnalysis = ({ transactions, settings, flexMonthly, onRequestHistory,
                   </button>
                 );
               })}
-              {!searching && <span className="absolute inset-x-0 h-px pointer-events-none" style={{ bottom: `${flexLine}%`, background: 'repeating-linear-gradient(90deg, var(--ink-2) 0 4px, transparent 4px 6px)' }} aria-hidden="true" />}
+              {/* 預算虛線：每個月一樣就是一條；年中有變就分階，中間用直的接起來 */}
+              {!searching && (
+                <span className="absolute inset-0 pointer-events-none" aria-hidden="true">
+                  {steps.map((s, i) => {
+                    const left = s.i ? `calc((100% + 6px) * ${s.i / 12} - 3px)` : 0;
+                    const from = steps[i - 1]?.sum ?? s.sum;
+                    return [
+                      <i key={`h${s.i}`} className="absolute h-px" style={{ left, right: s.i + s.n < 12 ? `calc((100% + 6px) * ${1 - (s.i + s.n) / 12} - 3px)` : 0, bottom: `${(s.sum / max) * 100}%`, background: budgetLine('90deg') }} />,
+                      from !== s.sum && <i key={`v${s.i}`} className="absolute w-px" style={{ left, bottom: `${(Math.min(from, s.sum) / max) * 100}%`, height: `${(Math.abs(s.sum - from) / max) * 100}%`, background: budgetLine('0deg') }} />,
+                    ];
+                  })}
+                </span>
+              )}
             </div>
             <div className="h-px" style={{ background: 'var(--hair)' }} />
             <div className="grid grid-cols-12 gap-1.5 mt-1.5">
               {months.map((m, i) => <span key={i} className={`font-num text-center text-[11px] leading-tight tabular-nums ${selMonth === i ? 'font-bold text-slate-900' : 'font-semibold text-slate-500'}`}>{i + 1}</span>)}
             </div>
             <div className="mt-3.5 pt-3 text-[13px] leading-normal font-medium text-slate-500" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
-              {!searching && <div><span className="inline-block w-4 h-px align-middle mr-1.5" style={{ background: 'repeating-linear-gradient(90deg, var(--ink-2) 0 4px, transparent 4px 6px)' }} aria-hidden="true" />每月預算 <span className="font-num font-semibold">{k(monthBudget)}</span>（固定＋彈性）</div>}
+              {!searching && (
+                <div>
+                  <span className="inline-block w-4 h-px align-middle mr-1.5" style={{ background: budgetLine('90deg') }} aria-hidden="true" />
+                  {selMonth !== null ? `${selMonth + 1} 月` : '每月'}預算（固定＋彈性）{budgetText.map((s, i) => <span key={s} className="inline-block font-semibold">{s}{i < budgetText.length - 1 ? '、' : ''}</span>)}
+                </div>
+              )}
               點一根長條，只看那個月。{!searching && '年度支出集中在某個月是正常的，不代表那個月超支。'}
             </div>
           </>

@@ -29,7 +29,7 @@ const ItemSheet = ({ initial, onSave, onDelete, onClose }) => {
   const [name, setName] = useState(initial.name || '');
   const [amount, setAmount] = useState(isNew ? '' : Number(initial.amount) || 0);
   return (
-    <Sheet title={`${isNew ? '新增' : '修改'}${initial.label}`} onClose={onClose} submitDisabled={!name.trim()}
+    <Sheet title={`${isNew ? '新增' : '編輯'}${initial.label}`} onClose={onClose} submitDisabled={!name.trim()}
       onSubmit={() => onSave(name.trim(), Number(amount) || 0)} onDelete={isNew ? undefined : onDelete}>
       <Field label="名稱">
         <TextInput value={name} onChange={setName} autoFocus={isNew} placeholder="例如：郵局、台股帳戶" />

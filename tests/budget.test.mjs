@@ -28,6 +28,7 @@ test('沒有起訖月：預算和原本的算法完全一樣（固定 × 12）',
     const p = budgetPlan(s, 20000, at);
     assert.deepEqual([p.fixed, p.fixedYear, p.ranged, p.flex, p.annual, p.yearTotal], [8700, 8700 * 12, false, 20000, annual, 8700 * 12 + 20000 * 12 + annual]);
   }
+  assert.deepEqual(budgetPlan(s, 1).fixedByMonth, Array(12).fill(8700));
   assert.equal(budgetPlan(s, undefined).flex, 22000);
   assert.equal(budgetPlan(undefined, 0).yearTotal, 22000 * 12);
 });
@@ -36,6 +37,7 @@ test('2 月起、6 月止：每月看當月有效的，全年逐月加', () => {
   const from = withRange({ from: '2027-02' });
   assert.deepEqual([0, 1, 11].map((month) => budgetPlan(from, 1, { month }).fixed), [8200, 8700, 8700]);
   assert.deepEqual([budgetPlan(from, 1).fixedYear, budgetPlan(from, 1).ranged], [8200 * 12 + 500 * 11, true]);
+  assert.deepEqual(budgetPlan(from, 1).fixedByMonth, [8200, ...Array(11).fill(8700)]);
   const until = withRange({ until: '2027-06' });
   assert.deepEqual([5, 6].map((month) => budgetPlan(until, 1, { month }).fixed), [8700, 8200]);
   assert.equal(budgetPlan(until, 1).fixedYear, 8200 * 12 + 500 * 6);

@@ -105,15 +105,16 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
       {/* 最上面留給後面的風景（清水寺、三重塔、鹿），這一段不放任何字 */}
       <div className="scene-gap !mb-0" aria-hidden="true" />
 
-      {/* ── 本月還能花：大數字＋裝著「剩餘額度」的玻璃球 */}
-      <Card leaf tint={status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-orange' : ''}>
+      {/* ── 本月還能花：大數字＋裝著「剩餘額度」的玻璃球。
+             矮的手機（short:）間距收一點，下面「今天」兩個人的金額才不會被舞台蓋到 */}
+      <Card leaf tint={status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-orange' : ''} className="short:mb-4">
         <div className="flex items-center gap-1.5 text-[13px] leading-none font-semibold">
           <span className={flexLeft < 0 ? 'text-red-700' : 'text-slate-500'}>{flexLeft < 0 ? (isCurrentMonth ? '本月已超支' : `${monthIdx + 1} 月超支`) : isCurrentMonth ? '本月還能花' : `${monthIdx + 1} 月彈性結餘`}</span>
           <span className="text-slate-500" aria-hidden="true">·</span>
           <button type="button" onClick={onOpenBudget} className="press flex items-center gap-1.5 -my-2.5 py-2.5 pr-3 text-blue-700">額度 {fmt(plan.flex)}<UiIcon name="chevR" tight /></button>
         </div>
 
-        <div className="flex items-start justify-between gap-3 mt-2">
+        <div className="flex items-start justify-between gap-3 mt-2 short:mt-1">
           <div className="min-w-0 flex-1 pt-3">
             {/* 超支時不顯示負號：標題換成「本月已超支」，數字是朱色的正數 */}
             <Money value={Math.abs(flexLeft)} animate id={`home-left-${year}-${monthIdx}`} className={`money-hero ${longAmount ? 'long' : ''} ${flexLeft < 0 ? 'text-red-700' : 'money-ink'}`} />
@@ -130,14 +131,14 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
           <div className="shrink-0 flex flex-col items-center">
             <Vessel pct={leftPct} tone={tone} mark={isCurrentMonth ? 1 - timePct / 100 : null} value={Math.round(leftPct * 100)} unit="%" caption="剩餘" />
             {isCurrentMonth && (
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] leading-none font-semibold text-slate-500 whitespace-nowrap">
+              <div className="mt-3 short:mt-2 flex items-center gap-1.5 text-[11px] leading-none font-semibold text-slate-500 whitespace-nowrap">
                 <span className="w-3.5" style={{ borderTop: '1.5px dashed var(--gold)' }} />今天應剩 <span className="font-num font-bold text-slate-700">{Math.round(100 - timePct)}%</span>
               </div>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 mt-4 pt-3.5" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
+        <div className="grid grid-cols-3 gap-2 mt-4 pt-3.5 short:mt-2.5 short:pt-3" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
           <Stat label="彈性已花">{fmt(mb.flex)}</Stat>
           {isCurrentMonth
             ? <Stat label="月底預估" tone={pace > plan.flex ? 'text-red-700' : undefined}>{fmt(pace)}</Stat>
@@ -147,7 +148,7 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
       </Card>
 
       {/* ── 今天：兩個人、每一餐 */}
-      <Section
+      <Section className="short:[&>.sec-head]:mb-1.5"
         title={<span className="flex items-baseline gap-2">{dayMode === 0 ? '今天' : '昨天'}<span className="font-num text-[15px] font-semibold tracking-normal">{Number(dayStr.slice(5, 7))}/{Number(dayStr.slice(8, 10))}</span></span>}
         extra={<Segmented size="sm" options={[[0, '今天'], [1, '昨天']]} value={dayMode} onChange={setDayMode} label="看哪一天" />}>
         <div className="grid grid-cols-2 gap-3">
@@ -235,7 +236,7 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
               const tight = !over && b.key !== 'fixed' && yearPct !== null && p >= 0.9 && p > yearPct;      // 快用完了，而且走在時間前面（固定支出本來就會剛好用完，不提醒）
               return (
                 <div key={b.key} className="min-w-0 flex flex-col items-center">
-                  <Vessel tone={over ? 'red' : tight ? 'orange' : 'emerald'} pct={p} size={84} value={Math.round(p * 100)} unit="%" />
+                  <Vessel tone={over ? 'red' : tight ? 'orange' : 'emerald'} pct={p} size={84} value={Math.round(p * 100)} unit="%" caption="已用" />
                   <div className="mt-3 text-[14px] leading-tight font-semibold text-slate-900 flex items-center gap-1.5"><Dot tone={b.tone} />{b.label}</div>
                   <div className="font-num text-[12px] leading-tight font-medium tabular-nums mt-1 text-center text-slate-500"><span className="inline-block">{short(b.used)}／</span><span className="inline-block">{short(b.budget)}</span></div>
                   {over && <div className="text-[12px] leading-tight font-semibold mt-1 text-red-700 whitespace-nowrap">已超支 <span className="font-num tabular-nums">{b.used - b.budget < 1e4 ? fmt(b.used - b.budget) : short(b.used - b.budget)}</span></div>}

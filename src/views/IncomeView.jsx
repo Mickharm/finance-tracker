@@ -65,7 +65,7 @@ const SalarySheet = ({ owner, history, onSave, onDelete, onClose }) => {
       onDelete={f.id ? () => { onDelete(f.id); setF(blank); } : undefined}>
       <MoneyInput value={f.amount} onChange={(amount) => setF((p) => ({ ...p, amount }))} />
       <Field label="生效日期"><DateInput value={f.date} onChange={(date) => setF((p) => ({ ...p, date }))} /></Field>
-      <Field label={list.length ? '歷程（點一筆可以修改）' : '歷程'}>
+      <Field label={list.length ? '歷程（點一筆可以編輯）' : '歷程'}>
         <Divided>
           {list.length === 0 && <Empty small bare>還沒有調薪紀錄</Empty>}
           {list.map((s, i) => {

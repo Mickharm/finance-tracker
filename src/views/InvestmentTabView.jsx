@@ -100,7 +100,7 @@ const GroupSheet = ({ group, onRename, onDelete, onClose }) => {
   const [name, setName] = useState(group?.name || '');
   const inside = (group?.stocks || []).length;
   return (
-    <Sheet title={group ? '修改群組' : '新增群組'} onClose={onClose} submitDisabled={!name.trim()} onSubmit={() => onRename(name.trim())}
+    <Sheet title={group ? '編輯群組' : '新增群組'} onClose={onClose} submitDisabled={!name.trim()} onSubmit={() => onRename(name.trim())}
       onDelete={group ? onDelete : undefined} deleteLabel="刪除群組">
       <Field label="群組名稱">
         <TextInput value={name} onChange={setName} autoFocus placeholder="例如：核心 ETF" />

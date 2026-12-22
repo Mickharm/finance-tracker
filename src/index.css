@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* 不管從哪個資料夾啟動或建置，都掃得到這裡的元件 */
 @source "./**/*.{js,jsx}";
+/* 矮一點的手機（375×812 與更矮的）：className 寫 short:… 只在那裡生效 */
+@custom-variant short (@media (max-height: 830px));
 
 /* ════════════════════════════════════════════════════════════════════════
    5.0「京都・秋」設計系統 —— 和英文 App（v8）同一個世界、同一套材質
@@ -210,12 +212,12 @@
    下面接自己的苔地（--moss），一路鋪到導覽列後面。讓開的時候往下沉、淡出，不佔版面，所以內容不會跳 */
 .px-dock { position: absolute; left: 0; right: 0; bottom: calc(var(--dock-gap) - 12px); z-index: 30; height: 161px; pointer-events: none; transition: opacity 0.32s ease, transform 0.48s var(--ease-out), visibility 0s; }
 .px-dock[data-on="false"] { opacity: 0; visibility: hidden; transform: translateY(28px); transition: opacity 0.32s ease, transform 0.48s ease-in, visibility 0s linear 0.48s; }
-.px-dock::before { content: ''; position: absolute; left: 0; right: 0; top: -16px; height: 80px; background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--fog, var(--au-base)) 86%, transparent) 30%, var(--fog, var(--au-base)) 46%); }
+.px-dock::before { content: ''; position: absolute; left: 0; right: 0; top: -10px; height: 74px; background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--fog, var(--au-base)) 86%, transparent) 22px, var(--fog, var(--au-base)) 34px); }
 .px-dock::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 2px); height: 60px; background: var(--moss, #8FA344); }
 
 /* 總覽最上面留給風景的空白：第一張卡的上緣剛好在鹿的腳邊。--lift 是風景往上收多少，
    和 pixelScene.jsx 的 liftFor 同一條算式 */
-.scene-gap { --lift: calc(60px - clamp(0px, (100dvh - 852px) / 2, 40px)); height: calc(312px + env(safe-area-inset-top, 0px) - var(--lift) - var(--header-h) - 4px); }
+.scene-gap { --lift: calc(68px - clamp(0px, (100dvh - 852px) * 0.6, 48px)); height: calc(312px + env(safe-area-inset-top, 0px) - var(--lift) - var(--header-h) - 4px); }
 
 /* 晚上的紙光暈收一點，才不會一團白 */
 [data-sky="night"] { --halo: rgba(246, 240, 228, 0.5); }

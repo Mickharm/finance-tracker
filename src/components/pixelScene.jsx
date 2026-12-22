@@ -26,8 +26,8 @@ const SINK_MS = 480;      // 舞台淡出下沉要多久（index.css 的 .px-doc
 const NEAR_IN = 8;
 const NEAR_OUT = 40;
 // 風景往上收多少：收掉的只是最上面空的天空，「今天」才會在第一眼看得到的地方。
-// 高的螢幕（852pt 以上）少收一點，最多少收 40；總覽上方留的空白用同一條算式（index.css 的 --lift）
-const liftFor = (h) => 60 - Math.max(0, Math.min(40, (h - 852) / 2));
+// 高的螢幕（852pt 以上）少收一點，最多少收 48；總覽上方留的空白用同一條算式（index.css 的 --lift）
+const liftFor = (h) => 68 - Math.max(0, Math.min(48, (h - 852) * 0.6));
 // 總覽往下捲：從第幾 px 開始、再捲多少就褪完、最多褪多少
 const VEIL = { from: 24, over: 200, max: 0.82 };
 

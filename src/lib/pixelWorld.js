@@ -360,6 +360,17 @@ const COIN = {
 const SPIN = [['front'], ['turn'], ['slim'], ['edge'], ['slim', true], ['turn', true]]
 const GLINT_1 = ['..W..']; const GLINT_2 = ['..Y..', '.YWY.', '..Y..']; const GLINT_3 = ['..Y..', '..Y..', 'YYWYY', '..Y..', '..Y..']
 const GLINT = [GLINT_1, GLINT_2, GLINT_3, GLINT_2]
+/** 尾巴朝右的對話框：整張左右反過來，中間的圖示再照原樣貼回去（「$」、音符不會變成反字）。 */
+const mirror = new Map()
+const mirrored = (b) => {
+  if (!mirror.has(b)) {
+    const c = cvs(b.width, b.height); const g = c.getContext('2d'); g.imageSmoothingEnabled = false
+    g.setTransform(-1, 0, 0, 1, b.width, 0); g.drawImage(b, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0)
+    g.drawImage(b, 3, 2, 11, 2, 3, 2, 11, 2); g.drawImage(b, 2, 4, 13, 9, 2, 4, 13, 9)
+    mirror.set(b, c)
+  }
+  return mirror.get(b)
+}
 /** 照字元圖一格一格畫，(cx, cy) 是中心。 */
 const stamp = (c, rows, cx, cy, flip = false) => rows.forEach((row, j) => {
   for (let i = 0; i < row.length; i++) { const ink = COIN_INK[row[flip ? row.length - 1 - i : i]]; if (ink) { c.fillStyle = ink; c.fillRect(cx - (row.length >> 1) + i, cy - (rows.length >> 1) + j, 1, 1) } }
@@ -519,17 +530,25 @@ function makeStage (canvas) {
       if (k.landed) { stamp(bx, GLINT[Math.min(3, Math.floor(k.t / 0.09))], A(k.x), A(k.y)); return }
       const [side, flip] = SPIN[Math.floor(k.t / 0.07) % SPIN.length]; stamp(bx, COIN[side], A(k.x), A(k.y), flip)
     })
+    const said = []                                              // 這一格已經畫了哪些對話框（左緣，格）
     heads.forEach(([a, y0, x0, s]) => {
       if (!a.emote || a.emote.t < 0) return
       const b = ART[`bubble-${a.emote.kind}`]; if (!b) return
       const pop = a.emote.t < 0.1 ? 1 : 0
-      // 對話框左下的尖角指向頭；貓要指向臉那一側
-      const hx = a.isCat ? (a.pose === 'sleep' ? x0 + (a.dir > 0 ? s.w - 8 : 4) : A(a.x) + a.dir * 5) : A(a.x)
-      // 貓的對話框剛好在人臉的高度：有人在那裡就先不畫，不要蓋住臉
-      if (a.isCat && [him, her].some((p) => p.x > hx * PX - 16 && p.x < (hx + b.width) * PX + 14)) return
-      // 人的對話框在頭的右上側，只比頭高一點點，才不會蓋到舞台上面的卡片；右邊站著另一個人就改放頭頂
-      const beside = !a.isCat && ![him, her].some((p) => p !== a && p.x > a.x && p.x < a.x + (BESIDE.x + b.width + 10) * PX)
-      bx.drawImage(b, beside ? hx + BESIDE.x : hx - 1, Math.max(0, y0 - b.height + (a.isCat ? 2 : beside ? BESIDE.y : 0) - pop))
+      if (a.isCat) {
+        // 貓的對話框要指向臉那一側，剛好在人臉的高度：有人在那裡就先不畫，不要蓋住臉
+        const hx = a.pose === 'sleep' ? x0 + (a.dir > 0 ? s.w - 8 : 4) : A(a.x) + a.dir * 5
+        if ([him, her].some((p) => p.x > hx * PX - 16 && p.x < (hx + b.width) * PX + 14)) return
+        if (said.some((x) => Math.abs(x - hx + 1) < b.width)) return          // 也不要疊在別人的對話框上
+        bx.drawImage(b, hx - 1, Math.max(0, y0 - b.height + 2 - pop)); return
+      }
+      // 人的對話框放在頭的右上側，只比頭高一點點，才不會蓋到舞台上面的金額；右邊站著另一個人就改放左上側
+      // （尾巴反過來），兩邊都不行就不畫
+      const near = (dir) => [him, her].some((p) => p !== a && (p.x - a.x) * dir > 0 && (p.x - a.x) * dir < (BESIDE.x + b.width + 10) * PX)
+      const hx = A(a.x); const right = !near(1)
+      if (!right && (near(-1) || hx < BESIDE.x + b.width)) return
+      const x = right ? hx + BESIDE.x : hx - BESIDE.x - b.width + 1; said.push(x)
+      bx.drawImage(right ? b : mirrored(b), x, Math.max(0, y0 - b.height + BESIDE.y - pop))
     })
 
     if (!sky) { ctx.fillStyle = SHADOW; shadows.forEach(([x, y, n]) => ctx.fillRect(x, y, n, 1)); ctx.drawImage(buf, 0, 0); return }
@@ -543,8 +562,9 @@ function makeStage (canvas) {
     const mt = mulc(moss, tintC); const my = (mt[0] + mt[1] + mt[2]) / 3
     fog = css(veil); mossNow = css(mixc(mixc(mt, [my, my, my], MOSS_GREY), veil, w(wash.ground)))
     lx.setTransform(1, 0, 0, 1, 0, 0); lx.imageSmoothingEnabled = false; lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, AW, AH); lx.drawImage(buf, 0, 0)
-    lx.globalCompositeOperation = 'multiply'; lx.fillStyle = tint; lx.fillRect(0, 0, AW, AH)
-    lx.globalCompositeOperation = 'source-atop'; lx.fillStyle = css(veil, w(wash.chars)); lx.fillRect(0, 0, AW, AH)
+    // 人物晚上少染一點夜色、也幾乎不褪，臉才有血色（地面照染、照褪）
+    lx.globalCompositeOperation = 'multiply'; lx.fillStyle = css(mixc([255, 255, 255], sky.tint, lerp(0.78, 0.4, night))); lx.fillRect(0, 0, AW, AH)
+    lx.globalCompositeOperation = 'source-atop'; lx.fillStyle = css(veil, lerp(wash.chars, 0.08, night)); lx.fillRect(0, 0, AW, AH)
     lx.globalCompositeOperation = 'destination-in'; lx.drawImage(buf, 0, 0); lx.globalCompositeOperation = 'source-over'
     ctx.drawImage(lit, 0, 0)
   }

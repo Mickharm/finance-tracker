@@ -110,7 +110,7 @@ const LockScreen = ({ onUnlock }) => {
                 ))}
               </div>
               <p className={`mt-2.5 h-5 text-[13px] leading-5 font-semibold ${msg && !checking ? 'text-red-700' : 'text-slate-500'}`} aria-live="polite">
-                {checking ? '確認中…' : waiting ? `請等 ${left} 秒再試` : msg || '這台裝置只要輸入一次，之後會記住'}
+                {checking ? '確認中…' : waiting ? `請等 ${left} 秒再試` : msg || '這支手機只要輸入一次，之後會記住'}
               </p>
               <Keypad className="w-full mt-2.5" cols={3} disabled={checking || waiting} keys={['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']} onPress={press} />
             </section>

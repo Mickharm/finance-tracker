@@ -382,7 +382,6 @@ function AppContent() {
 
     postMonth(currentMonth).then((result) => {
       if (!result) return;
-      haptic(15);
       showToast(`已自動入帳本月固定支出 ${result.count} 筆，共 $${result.total.toLocaleString()}`);
     }).catch((e) => {
       // 離線或連線不穩：這次先跳過，允許下一次設定同步時重試
