@@ -123,7 +123,7 @@
 
   /* 從畫裡切下來的材質 */
   --card: #FCF5E7;
-  --washi: url('./assets/art/objects/washi-center.webp') 0 0 / 96px 96px;
+  --washi: url('./assets/art/objects/washi-center.webp') -1px -1px / 96px 96px;   /* 位移 1px：從 0 0 開始的話，Safari 在圓角的框裡會在接縫漏畫一個點 */
   --washi-edge: url('./assets/art/objects/washi-card-9slice.webp');
   --maple: url('./assets/art/objects/gold-maple-13.png');
   --lacquer: url('./assets/art/objects/lacquer-pill-normal.webp');
