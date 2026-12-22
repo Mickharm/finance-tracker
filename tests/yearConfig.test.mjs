@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carryRecurring, isComplete, resolveYear, writeYearConfig } from '../src/lib/yearConfig.js';
+import { STALE_YEAR, carryRecurring, isComplete, resolveYear, writeYearConfig } from '../src/lib/yearConfig.js';
 import { fakeDb, newSettings, oldSettings } from './helpers.mjs';
 
 const on = (data) => ({ data, server: true });
@@ -109,16 +109,16 @@ test('兩台裝置同時銜接：只有一台寫入，另一台重讀後不動',
   assert.deepEqual(db.log.writes, ['settings/config_2027', 'settings/budget_v2_2027']);
 });
 
-test('在明年按儲存：整份帶過來再加上這次的修改；已經有的只寫改到的欄位', async () => {
+test('在明年按儲存：整份帶過來再加上這次的修改；別台剛寫好完整的，就不可以用舊清單蓋掉', async () => {
   const patch = { recurringItems: [{ id: 'x', name: '範例會費', amount: 100, active: true, category: '房貸', group: '房子固定支出' }] };
   const db = fakeDb({ 'settings/config_2026': oldSettings() });
   await writeYearConfig(db.store, 2027, { patch });
   assert.equal(isComplete(db.get('settings/config_2027')), true);
   assert.deepEqual(db.get('settings/config_2027').recurringItems, patch.recurringItems);
 
-  await writeYearConfig(db.store, 2027, { patch: { monthlyGroups: newSettings().monthlyGroups } });
-  assert.deepEqual(db.get('settings/config_2027').recurringItems, patch.recurringItems); // 沒改到的還在
-  assert.deepEqual(names(db.get('settings/config_2027').monthlyGroups), names(newSettings().monthlyGroups));
+  const saved = db.get('settings/config_2027');
+  await assert.rejects(writeYearConfig(db.store, 2027, { patch: { monthlyGroups: oldSettings().monthlyGroups, annualGroups: [] } }), { code: STALE_YEAR });
+  assert.deepEqual(db.get('settings/config_2027'), saved); // 一個字都沒動
 
   await writeYearConfig(db.store, 2027, { flex: 17000 });
   assert.equal(db.get('settings/budget_v2_2027').flexMonthly, 17000);

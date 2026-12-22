@@ -9,7 +9,6 @@
 - **形態**：單頁 React App，手機以「加入主畫面」方式安裝（iOS standalone PWA 為主要環境）。
 - **後端**：Firebase（匿名登入 + Cloud Firestore），無自建伺服器。
 - **部署**：GitHub Pages，網址前綴 `/finance-tracker/`。push 到 `main` 即由 GitHub Actions 自動建置部署（`.github/workflows/deploy.yml`）。
-  另有**預覽版** `/finance-tracker/preview/`，由 `preview` 分支建置（見 §5.8）。
 
 ## 2. 技術棧
 
@@ -287,17 +286,10 @@ setIsModalOpen(false);
 - App 在 `ready` 後解析 `?action=`：`add-expense` 開記帳視窗、`analysis` 跳分析頁，處理完
   `history.replaceState` 清參數。新增動作照這個模式擴充。
 
-### 5.8 預覽版（preview 分支 → /finance-tracker/preview/）
-- 用途：大改版先在預覽網址試用，正式版不動。加到主畫面是第二個圖示（名稱「記帳2.0」）。
-  **同網域、同一本帳**：預覽版記的帳是真的。
-- 部署：Pages 一個 repo 只有一個站，所以 `deploy.yml` 每次都**同時**建置 main（→ `dist/`）
-  與 `preview` 分支（`FT_PREVIEW=1` → `dist/preview/`），分支不存在就只建正式版。
-  push 到 `preview` 會先跑該分支上的「Preview trigger」workflow，再以 `workflow_run`
-  觸發 main 的部署（github-pages 環境只允許 main 部署）。
-- `FT_PREVIEW=1` 時 `vite.config.js`：`base` 改 `/finance-tracker/preview/`、**不產生 SW**
-  （每次開都是最新版）、改寫 manifest（id/start_url/scope/名稱）與 iOS 主畫面名稱；
-  程式內可用 `__FT_PREVIEW__` 判斷。正式版 SW 對 `/finance-tracker/preview/` 一律放行。
-- 預覽滿意後把 `preview` 合併回 `main` 即上線。2026-11-25 已把 2.0 合併進 main；舊版（1.x）保留在 `legacy/v1` 分支。
+### 5.8 預覽版（已移除）
+- 2026-12 之前，每次部署會把 `preview` 分支一起發佈到 `/finance-tracker/preview/`，讀寫的是同一本真的帳，而且停在加上開啟密碼之前的版本，
+  所以在 5.0 拿掉了。那個網址現在只剩一頁，直接轉到正式版（`public/preview/index.html`），給手機上還留著舊圖示的人。
+- 要先試新版：在本機打包成單一檔案、配假的資料庫，不要再發佈第二個連到真帳本的網址。
 
 ### 5.9 跨年與分類的新舊名稱
 每年的設定各存一份，所以元旦那天新的一年還沒有設定。這一段讓它自己接起來：

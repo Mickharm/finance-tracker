@@ -10,6 +10,7 @@ import { isUnlocked } from './lib/lock';
 import { makeResolver } from './lib/categoryAlias';
 import { duePosts } from './lib/recurring';
 import { postMonth, useYearBook } from './lib/useYearBook';
+import { STALE_YEAR } from './lib/yearConfig';
 import { Aurora, Segmented } from './components/glass';
 import { PixelLife } from './components/pixelScene';
 import { UiIcon } from './components/UiIcon';
@@ -397,7 +398,8 @@ function AppContent() {
     if (book.view.complete) { commit(job); showToast(message); return; }
     job.then(() => showToast(message)).catch((e) => {
       console.warn('Year settings save failed:', e.message);
-      showToast(`沒有存到。第一次存 ${selectedDate.getFullYear()} 年的設定要連上網路`, 'error');
+      const year = selectedDate.getFullYear();
+      showToast(e.code === STALE_YEAR ? `${year} 年的設定剛剛更新過，請再改一次` : `沒有存到。第一次存 ${year} 年的設定要連上網路`, 'error');
     });
   };
   const handleSaveFlex = (n) => saveYear({ flex: n }, '已更新彈性額度');

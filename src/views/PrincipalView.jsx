@@ -44,7 +44,7 @@ const ItemSheet = ({ initial, onSave, onDelete, onClose }) => {
 
 // 淨值：現在淨值 → 組成 → 走勢 → 各帳戶（點一列改金額）→ 結算紀錄
 const PrincipalView = ({ user, db, appId, requestDelete }) => {
-  const [config, setConfig] = useState(DEFAULT_PRINCIPAL_CONFIG);
+  const [config, setConfig] = useState(null); // 還沒讀到是 null，不先放預設值：存檔是整份寫入，會把真的帳戶蓋掉
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState(null); // { kind: 'item', ... } | { kind: 'snapshot' } | { kind: 'record', rec }
@@ -54,7 +54,10 @@ const PrincipalView = ({ user, db, appId, requestDelete }) => {
   const configRef = useMemo(() => (user ? doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', 'principal_config') : null), [user, db, appId]);
   useEffect(() => {
     if (!configRef) return undefined;
-    const unsubConfig = onSnapshot(configRef, (s) => (s.exists() ? setConfig(s.data()) : setDoc(configRef, DEFAULT_PRINCIPAL_CONFIG)));
+    const unsubConfig = onSnapshot(configRef, (s) => {
+      if (s.exists()) setConfig(s.data());
+      else if (!s.metadata.fromCache) setDoc(configRef, DEFAULT_PRINCIPAL_CONFIG); // 伺服器也說沒有才建立；離線又沒有快取時，看起來也像「沒有」
+    });
     const q = query(collection(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'principal_history'), orderBy('date', 'desc'));
     const unsubHistory = onSnapshot(q, (s) => { setHistory(s.docs.map((d) => ({ id: d.id, ...d.data() }))); setLoading(false); });
     return () => { unsubConfig(); unsubHistory(); };
@@ -106,7 +109,7 @@ const PrincipalView = ({ user, db, appId, requestDelete }) => {
   };
   const deleteRecord = (id) => { setSheet(null); requestDelete('確定刪除這筆結算紀錄？', () => deleteDoc(doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'principal_history', id))); };
 
-  if (loading) return <ViewLoader label="載入淨值資料..." />;
+  if (loading || !config) return <ViewLoader label="載入淨值資料..." />;
   const shownHistory = showAll ? history : history.slice(0, 5);
   const lastFilled = GROUPS.findLast((g) => items(g).length > 0);      // 說明放在最後一張有內容的清單卡底部
 

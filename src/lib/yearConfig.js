@@ -107,13 +107,16 @@ const resolveYear = (year, docs) => {
 };
 
 // 寫入：把這一年的設定補成完整的一份，順便寫進這次的修改。交易內重讀每一份，所以：
-//   ・別台裝置已經寫好完整的 → 只寫 patch 裡的欄位（沒有 patch 就什麼都不寫）
+//   ・別台裝置已經寫好完整的 → 沒有 patch 就什麼都不寫；有 patch 就丟錯（code 是 STALE_YEAR）：
+//     那是照帶過來的舊清單改的，整組寫下去會蓋掉新的，要請使用者看到新的之後再改一次
 //   ・patch、flex 都沒給、也找不到前一份完整的 → 不寫（不可以把空的設定寫進去）
 // store 由外面給（測試用假的）：{ transact(fn), ref(文件代號), stamp() }。離線時 transact 會失敗，由呼叫的人處理。
+const STALE_YEAR = 'stale-year';
 const writeYearConfig = ({ transact, ref, stamp }, year, { patch = null, flex = null } = {}) => transact(async (tx) => {
   const read = async (id) => { const s = await tx.get(ref(id)); return s.exists() ? s.data() : null; };
   const own = await read(configId(year));
-  let next = patch;
+  if (patch && isComplete(own)) throw Object.assign(new Error('這一年的設定剛剛更新過'), { code: STALE_YEAR });
+  let next = null;
   if (!isComplete(own)) {
     let source = null;
     for (let y = year - 1; y >= year - LOOK_BACK && !source; y--) { const d = await read(configId(y)); if (isComplete(d)) source = d; }
@@ -127,4 +130,4 @@ const writeYearConfig = ({ transact, ref, stamp }, year, { patch = null, flex = 
   return !!(next || nextFlex);
 });
 
-export { GLOBAL_ID, configId, flexId, isComplete, carryRecurring, carryConfig, fitRecurring, resolveYear, writeYearConfig };
+export { GLOBAL_ID, STALE_YEAR, configId, flexId, isComplete, carryRecurring, carryConfig, fitRecurring, resolveYear, writeYearConfig };

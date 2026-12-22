@@ -154,6 +154,7 @@ const InvestmentTabView = ({ user, db, appId, requestConfirmation }) => {
   useEffect(() => {
     if (!holdingsRef) return undefined;
     return onSnapshot(holdingsRef, (s) => {
+      if (!s.exists() && s.metadata.fromCache) return; // 離線又沒有快取，不是真的沒有持股：存檔是整份寫入，會把真的蓋掉
       const gs = s.exists() ? (s.data().groups || []) : [];
       setGroups(gs);
       setLoaded(true);
