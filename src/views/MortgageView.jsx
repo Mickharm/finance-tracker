@@ -8,10 +8,10 @@ import {
   AddButton, Card, DateInput, Divided, Empty, Field, Figure, Hero, IconDot, LinkButton, MoneyInput, Pill, Row, Section, Sheet, SmallInput, TextInput, Tile,
 } from '../components/v2';
 
-// 新青安房貸（2025-02 撥款）。依青安 3.0「3+3」：2023/8/1 後撥款的案件自撥款日起
-// 享滿 3 年 1.775%，之後每年少半碼補貼，第 7 年回到原利率 2.275%（以郵局二年期定儲
-// 機動利率 1.72% 計）。前 5 年寬限期只繳息，之後 420 期本息平均攤還，每次利率變動重算月付。
-// 本金由實際月付反推：6,880,000 × 1.775% ÷ 12 = 10,177。利率若調整，只要改 rateSteps。
+// 新青安房貸（2025-02 撥款）。依青安 3.0「3+3」：2023/8/1 後撥款的案件自撥款日起享滿 3 年 2 碼補貼，
+// 之後每年少半碼，第 7 年回到原利率。原利率＝郵局二年期定儲機動利率＋0.555%：1.72% 的時候是 2.275%，
+// 2026-12-23 起郵局調成 1.845%，原利率變 2.4%。前 5 年寬限期只繳息，之後 420 期本息平均攤還，每次利率變動重算月付。
+// 本金由實際月付反推：6,880,000 × 1.775% ÷ 12 = 10,177。郵局再調利率時，加一段、後面每一段都跟著加減。
 const MORTGAGE_LOAN = {
   principal: 6880000,
   startDate: '2025-02-01',
@@ -19,10 +19,11 @@ const MORTGAGE_LOAN = {
   graceMonths: 60,
   rateSteps: [ // fromPeriod：第幾期起適用（第 1 期 = 撥款當月）
     { fromPeriod: 1, rate: 1.775 },
-    { fromPeriod: 37, rate: 1.9 },
-    { fromPeriod: 49, rate: 2.025 },
-    { fromPeriod: 61, rate: 2.15 },
-    { fromPeriod: 73, rate: 2.275 },
+    { fromPeriod: 24, rate: 1.9 },       // 2027-01：郵局利率 +0.125
+    { fromPeriod: 37, rate: 2.025 },
+    { fromPeriod: 49, rate: 2.15 },
+    { fromPeriod: 61, rate: 2.275 },
+    { fromPeriod: 73, rate: 2.4 },
   ],
 };
 
