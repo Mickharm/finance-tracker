@@ -1,18 +1,15 @@
-import { createElement, useMemo, useState } from 'react';
-import { Sun, Moon, Users, Minus, ChevronRight, Check, CircleDashed, TrendingUp, Sparkles, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import CategoryIcon from '../components/CategoryIcon';
+import { Brush, Seal } from '../components/Seal';
+import { UiIcon } from '../components/UiIcon';
+import { Money, Vessel, Segmented, StackTube } from '../components/glass';
+import { Card, Dot, PersonDot, Section, Tile } from '../components/v2';
 import { getTodayString, toLocalISOString } from '../lib/utils';
 import { makeFixedMatcher, bucketOf, budgetPlan, yearByMonth } from '../lib/budget';
 import { mealStatusFor, isNoSpend } from '../lib/meals';
-import { short } from '../lib/format';
-import { Money, Vessel, Segmented, StackTube } from '../components/glass';
-import { PersonDot, Section, LinkButton, Dot } from '../components/v2';
-import { PixelIcon, pixelIconFor } from '../components/pixelScene';
+import { PEOPLE, short } from '../lib/format';
 
 const fmt = (n) => `$${Math.round(n).toLocaleString()}`;
-const PEOPLE = [
-  { key: 'myself', name: '士程', text: 'text-blue-700', tint: 'tint-blue', dot: 'blue' },
-  { key: 'partner', name: '佳欣', text: 'text-rose-700', tint: 'tint-rose', dot: 'rose' },
-];
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 
 // 今年已經過了多少（0–1）
@@ -22,30 +19,25 @@ const yearProgress = (d) => {
   return (Math.floor((d - new Date(y, 0, 1)) / 86400000) + 1) / days;
 };
 
-// 一餐的狀態：有記／沒花／一起／未記
-const MEAL_LOOK = {
-  paid: ['tag-emerald', Check, '有記'],
-  nospend: ['tag-slate', Minus, '沒花'],
-  together: ['tag-indigo', Users, '一起'],
-};
-const MealToken = ({ label, icon, status }) => {
-  const [look, mark, text] = MEAL_LOOK[status] || ['', CircleDashed, '未記'];
-  return (
-    <span className={`flex-1 min-w-0 flex items-center justify-center gap-1 h-7 rounded-full text-[11px] font-bold whitespace-nowrap ${status ? `tag ${look}` : 'text-slate-400 border border-dashed border-slate-300/90'}`}>
-      {createElement(status ? mark : icon, { className: 'w-3 h-3 shrink-0', strokeWidth: 2.6 })}{label}<span className="font-semibold opacity-75">{text}</span>
-    </span>
-  );
-};
+// 一餐的狀態：紅筆圈起來＝有交代（有記／沒花／一起），虛線圈＝還沒記
+const MEAL_TEXT = { paid: '有記', nospend: '沒花', together: '一起' };
+const Meal = ({ label, status }) => (
+  <span className="flex items-center gap-1.5">
+    <Brush on={!!status}>{label}</Brush>
+    <span className={`text-[12px] font-semibold whitespace-nowrap ${status ? 'text-slate-700' : 'text-slate-500'}`}>{MEAL_TEXT[status] || '未記'}</span>
+  </span>
+);
 
-const Stat = ({ label, children, tone = 'text-slate-800' }) => (
-  <div className="min-w-0 px-1 first:pl-0 last:pr-0">
-    <div className="text-[11px] font-semibold text-slate-500 truncate">{label}</div>
-    <div className={`font-num text-[17px] leading-tight font-bold tabular-nums mt-1 truncate ${tone}`}>{children}</div>
+const Stat = ({ label, children, tone = 'text-slate-900' }) => (
+  <div className="min-w-0">
+    <div className="text-[12px] leading-tight font-semibold text-slate-500 truncate">{label}</div>
+    <div className={`font-num text-[18px] leading-tight font-bold tabular-nums mt-1 truncate ${tone}`}>{children}</div>
   </div>
 );
 
-// 3.0 總覽：照「多常看」由上往下排 —
-// 本月還能花多少（液體球）→ 今天兩個人記了什麼、每餐有沒有交代 → 這週 → 今年三桶
+// 總覽：照「多常看」由上往下排 ——
+// 本月還能花多少（玻璃球）→ 今天兩個人記了什麼、每餐有沒有交代 → 這週 → 今年三桶。
+// 這一頁是其他頁的樣板：主卡與圖表卡放楓葉，小磚與有內容在右上角的卡不放。
 const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, onOpenBudget, onEdit }) => {
   const [dayMode, setDayMode] = useState(0); // 0 今天、1 昨天
   const isFixed = useMemo(() => makeFixedMatcher(settings), [settings]);
@@ -70,8 +62,9 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
   const perDay = daysLeft > 0 ? Math.max(0, flexLeft) / daysLeft : 0;
   const status = flexLeft < 0 ? 'over' : isCurrentMonth && pace > plan.flex ? 'warn' : 'ok';
   const tone = { over: 'red', warn: 'orange', ok: 'emerald' }[status];        // 抹茶→柿→朱
-  const heroLen = Math.abs(Math.round(flexLeft)).toLocaleString().length + (flexLeft < 0 ? 1 : 0);
-  const heroSize = heroLen <= 5 ? 'text-[54px]' : heroLen === 6 ? 'text-[46px]' : heroLen === 7 ? 'text-[40px]' : 'text-[34px]';
+  const longAmount = Math.abs(Math.round(flexLeft)).toLocaleString().length > 7;
+  // 告訴下面的小人這個月夠不夠用（只看這個月，翻到以前的月份不算）
+  useEffect(() => { if (isCurrentMonth) window.dispatchEvent(new CustomEvent('pixel:mood', { detail: status })); }, [isCurrentMonth, status]);
 
   // ── 今天／昨天
   const dayStr = (() => { const d = new Date(); d.setDate(d.getDate() - dayMode); return toLocalISOString(d); })();
@@ -104,33 +97,28 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
     { key: 'flex', label: '彈性', used: ytd.flex, budget: plan.flex * 12, tone: 'emerald' },
     { key: 'annual', label: '年度', used: ytd.annual, budget: plan.annual, tone: 'amber' },
   ];
+  // 這一年已經結束，而且沒有超過預算
+  const keptYear = getTodayString() > `${year}-12-31` && ytdTotal > 0 && ytdTotal <= plan.yearTotal;
 
   return (
-    <div className="space-y-7 stagger">
-      {/* 最上面留一段給後面的像素風景（清水寺、三重塔、鹿） */}
-      <div className="h-[104px] !mt-0" aria-hidden="true" />
-      {/* ── 本月還能花：大數字＋裝著「剩餘額度」的液體球 */}
-      <section className={`glass-card p-5 ${status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-orange' : ''}`}>
-        {/* 金繼：一道細細的金線，從左邊往上走，到液體球前面就淡掉（球是透明的，線不能穿過去） */}
-        <svg className="vein" viewBox="0 0 340 220" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="vein-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#D2B06A" stopOpacity="0" /><stop offset="0.3" stopColor="#D2B06A" /><stop offset="0.72" stopColor="#9A7426" /><stop offset="1" stopColor="#9A7426" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path pathLength="1" d="M0 154 C 36 142 64 164 104 150 S 168 120 198 130 S 210 126 216 122" />
-        </svg>
-        <div className="flex items-center justify-between">
-          <span className={`eyebrow ${flexLeft < 0 ? '!text-red-700' : ''}`}>{flexLeft < 0 ? (isCurrentMonth ? '本月已超支' : `${monthIdx + 1} 月超支`) : isCurrentMonth ? '本月還能花' : `${monthIdx + 1} 月彈性結餘`}</span>
-          <button type="button" onClick={onOpenBudget} className="press text-xs font-semibold text-slate-500 flex items-center">每月額度 {fmt(plan.flex)}<ChevronRight className="w-3.5 h-3.5 -mr-1" strokeWidth={2.4} /></button>
+    <div className="space-y-6 stagger">
+      {/* 最上面留給後面的風景（清水寺、三重塔、鹿），這一段不放任何字 */}
+      <div className="scene-gap !mb-0" aria-hidden="true" />
+
+      {/* ── 本月還能花：大數字＋裝著「剩餘額度」的玻璃球 */}
+      <Card leaf tint={status === 'over' ? 'tint-red' : status === 'warn' ? 'tint-orange' : ''}>
+        <div className="flex items-center gap-1.5 text-[13px] leading-none font-semibold">
+          <span className={flexLeft < 0 ? 'text-red-700' : 'text-slate-500'}>{flexLeft < 0 ? (isCurrentMonth ? '本月已超支' : `${monthIdx + 1} 月超支`) : isCurrentMonth ? '本月還能花' : `${monthIdx + 1} 月彈性結餘`}</span>
+          <span className="text-slate-500" aria-hidden="true">·</span>
+          <button type="button" onClick={onOpenBudget} className="press flex items-center gap-1.5 -my-2.5 py-2.5 pr-3 text-blue-700">額度 {fmt(plan.flex)}<UiIcon name="chevR" tight /></button>
         </div>
 
-        <div className="flex items-center justify-between mt-3">
-          <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3 mt-2">
+          <div className="min-w-0 flex-1 pt-3">
             {/* 超支時不顯示負號：標題換成「本月已超支」，數字是朱色的正數 */}
-            <Money value={Math.abs(flexLeft)} animate id={`home-left-${year}-${monthIdx}`} className={`${heroSize} leading-none tracking-[-0.035em] ${flexLeft < 0 ? 'text-red-600' : 'money-ink'}`} />
-            <div className={`mt-3.5 flex items-start gap-1.5 text-[13px] leading-snug font-semibold ${status === 'over' ? 'text-red-700' : status === 'warn' ? 'text-orange-700' : 'text-slate-600'}`}>
-              {createElement(status === 'ok' ? Sparkles : status === 'warn' ? TrendingUp : TriangleAlert, { className: `w-4 h-4 shrink-0 mt-px ${status === 'ok' ? 'text-emerald-600' : ''}`, strokeWidth: 2.3 })}
+            <Money value={Math.abs(flexLeft)} animate id={`home-left-${year}-${monthIdx}`} className={`money-hero ${longAmount ? 'long' : ''} ${flexLeft < 0 ? 'text-red-700' : 'money-ink'}`} />
+            <div className={`mt-2.5 flex items-start gap-1.5 text-[13px] leading-snug font-semibold ${status === 'over' ? 'text-red-700' : status === 'warn' ? 'text-orange-700' : 'text-slate-500'}`}>
+              <UiIcon name={status === 'ok' ? 'sparkle' : status === 'warn' ? 'rise' : 'bang'} tight className={`shrink-0 ${status === 'ok' ? 'text-emerald-700' : ''}`} />
               <span>
                 {!isCurrentMonth ? (status === 'over' ? `這個月超出 ${fmt(-flexLeft)}` : `這個月用了額度的 ${Math.round((mb.flex / plan.flex) * 100)}%`)
                   : status === 'over' ? `已超出額度，還有 ${daysLeft} 天`
@@ -139,132 +127,124 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
               </span>
             </div>
           </div>
-          <div className="shrink-0 ml-3 flex flex-col items-center">
-            <Vessel pct={leftPct} tone={tone} size={104} mark={isCurrentMonth ? 1 - timePct / 100 : null}>
-              <span className="font-num text-[25px] leading-none font-bold tracking-tight">{Math.round(leftPct * 100)}<span className="text-[13px] font-bold ml-px">%</span></span>
-              <span className="text-[10px] font-bold opacity-80 mt-1">剩餘</span>
-            </Vessel>
+          <div className="shrink-0 flex flex-col items-center">
+            <Vessel pct={leftPct} tone={tone} mark={isCurrentMonth ? 1 - timePct / 100 : null} value={Math.round(leftPct * 100)} unit="%" caption="剩餘" />
             {isCurrentMonth && (
-              <div className="mt-3 flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-500 whitespace-nowrap">
-                <span className="w-3.5 border-t-[1.5px] border-dashed border-slate-500" />今天應剩 <span className="font-num font-bold text-slate-700">{Math.round(100 - timePct)}%</span>
+              <div className="mt-3 flex items-center gap-1.5 text-[11px] leading-none font-semibold text-slate-500 whitespace-nowrap">
+                <span className="w-3.5" style={{ borderTop: '1.5px dashed var(--gold)' }} />今天應剩 <span className="font-num font-bold text-slate-700">{Math.round(100 - timePct)}%</span>
               </div>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 mt-5 pt-4" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
+        <div className="grid grid-cols-3 gap-2 mt-4 pt-3.5" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
           <Stat label="彈性已花">{fmt(mb.flex)}</Stat>
           {isCurrentMonth
-            ? <Stat label="月底預估" tone={pace > plan.flex ? 'text-red-700' : 'text-slate-800'}>{fmt(pace)}</Stat>
+            ? <Stat label="月底預估" tone={pace > plan.flex ? 'text-red-700' : undefined}>{fmt(pace)}</Stat>
             : <Stat label="每天平均">{fmt(mb.flex / daysInMonth)}</Stat>}
           <Stat label={mb.annual > 0 ? '固定＋年度' : '固定支出'}>{fmt(mb.fixed + mb.annual)}</Stat>
         </div>
-      </section>
+      </Card>
 
       {/* ── 今天：兩個人、每一餐 */}
       <Section
-        title={<span className="flex items-baseline gap-2">{dayMode === 0 ? '今天' : '昨天'}<span className="font-num text-[13px] font-semibold text-slate-400">{Number(dayStr.slice(5, 7))}/{Number(dayStr.slice(8, 10))}</span></span>}
-        extra={<Segmented size="sm" options={[[0, '今天'], [1, '昨天']]} value={dayMode} onChange={setDayMode} />}>
+        title={<span className="flex items-baseline gap-2">{dayMode === 0 ? '今天' : '昨天'}<span className="font-num text-[15px] font-semibold tracking-normal">{Number(dayStr.slice(5, 7))}/{Number(dayStr.slice(8, 10))}</span></span>}
+        extra={<Segmented size="sm" options={[[0, '今天'], [1, '昨天']]} value={dayMode} onChange={setDayMode} label="看哪一天" />}>
         <div className="grid grid-cols-2 gap-3">
-          {PEOPLE.map((p) => {
-            const mine = dayTx.filter((t) => (t.payer === 'partner' ? 'partner' : 'myself') === p.key);
-            const st = mealStatusFor(dayTx, p.key);
+          {Object.entries(PEOPLE).map(([key, p]) => {
+            const mine = dayTx.filter((t) => (t.payer === 'partner' ? 'partner' : 'myself') === key);
+            const st = mealStatusFor(dayTx, key);
             const total = mine.reduce((s, t) => s + (Number(t.amount) || 0), 0);
             return (
-              <div key={p.key} className={`glass-card !rounded-[24px] ${p.tint} p-3.5 min-w-0`}>
+              <Tile key={key} tint={p.tint} className="min-w-0">
                 <div className="flex items-center gap-2.5">
-                  <PersonDot owner={p.key} size="w-11 h-11" />
+                  <PersonDot owner={key} />
                   <span className="min-w-0">
-                    <span className={`block text-[13px] leading-tight font-bold ${p.text}`}>{p.name}</span>
-                    <Money value={total} className="text-[19px] leading-tight text-slate-900" />
+                    <span className={`block text-[14px] leading-tight font-bold ${p.text}`}>{p.name}</span>
+                    <Money value={total} className={`leading-tight text-slate-900 ${total >= 100000 ? 'text-[18px]' : 'text-[22px]'}`} />
                   </span>
                 </div>
-                <div className="flex gap-1.5 mt-3">
-                  <MealToken label="午" icon={Sun} status={st.lunch} />
-                  <MealToken label="晚" icon={Moon} status={st.dinner} />
+                <div className="grid grid-cols-2 mt-3">
+                  <Meal label="午" status={st.lunch} />
+                  <Meal label="晚" status={st.dinner} />
                 </div>
-                <div className="mt-2.5 space-y-1.5">
-                  {mine.length === 0 && <div className="text-xs text-slate-400 py-1.5 text-center">還沒有紀錄</div>}
+                <div className="mt-2">
+                  {mine.length === 0 && <div className="pt-3 pb-1.5 text-[13px] leading-tight font-medium text-center text-slate-500" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>還沒有紀錄</div>}
                   {mine.slice(0, 4).map((t) => (
-                    <button key={t.id} type="button" onClick={() => onEdit && onEdit(t)} className="press w-full flex items-center justify-between gap-1.5 text-[13px] rounded-xl px-2.5 py-1.5 bg-white/55" style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,.9), 0 0 0 0.5px var(--hair)' }}>
-                      {!isNoSpend(t) && pixelIconFor(t) && <PixelIcon name={pixelIconFor(t)} />}
-                      <span className="truncate font-semibold text-slate-700 flex-1 min-w-0 text-left">{isNoSpend(t) ? <span className="flex items-center gap-1 text-slate-500"><Minus className="w-3 h-3" />{t.note}</span> : t.note || t.category}</span>
-                      <span className="font-num font-bold tabular-nums text-slate-600 shrink-0">{fmt(Number(t.amount) || 0)}</span>
+                    <button key={t.id} type="button" onClick={() => onEdit && onEdit(t)} className="press w-full flex items-center gap-1 h-10 text-[14px] leading-tight font-semibold" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
+                      <span className="-ml-1">{isNoSpend(t) ? <span className="cat-line text-slate-500"><UiIcon name="minus" tight /></span> : <CategoryIcon category={t.category} group={t.group} type={t.type} note={t.note} size="sm" />}</span>
+                      <span className={`truncate flex-1 min-w-0 text-left ${isNoSpend(t) ? 'text-slate-500' : 'text-slate-900'}`}>{t.note || t.category}</span>
+                      <span className="font-num tabular-nums text-slate-900 shrink-0">{fmt(Number(t.amount) || 0)}</span>
                     </button>
                   ))}
-                  {mine.length > 4 && <button type="button" onClick={() => onOpenDay(dayStr)} className="text-xs font-semibold text-slate-500 w-full text-center pt-0.5">還有 {mine.length - 4} 筆</button>}
+                  {mine.length > 4 && <button type="button" onClick={() => onOpenDay(dayStr)} className="press w-full h-8 -mb-2 text-[13px] font-semibold text-center text-slate-500" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>還有 {mine.length - 4} 筆</button>}
                 </div>
-              </div>
+              </Tile>
             );
           })}
         </div>
       </Section>
 
-      {/* ── 這週 */}
-      <Section title="這週" extra={<span className="text-[13px] text-slate-500 flex items-baseline gap-1.5">近 7 天彈性<Money value={weekTotal} className="text-[16px] text-slate-900" /></span>}>
-        <div className="glass-card px-3.5 pt-4 pb-3.5">
-          <div className="grid grid-cols-7 gap-2 items-end h-[122px]">
+      {/* ── 這週：今天那一根是山吹，其他天是抹茶；下面兩個點＝誰有記帳 */}
+      <Section title="這週">
+        <Card leaf>
+          <div className="flex items-baseline gap-2 text-[13px] leading-none font-semibold text-slate-500">近 7 天彈性<Money value={weekTotal} className="text-[18px] leading-none text-slate-900" /></div>
+          <div className="grid grid-cols-7 mt-3">
             {week.map((d, i) => (
-              <button key={d.ds} type="button" onClick={() => onOpenDay(d.ds)} className="press flex flex-col items-center justify-end h-full gap-1.5" aria-label={`${d.day} 日 ${fmt(d.flex)}`}>
-                <span className={`font-num text-[11px] font-bold tabular-nums ${d.isToday ? 'text-amber-700' : 'text-slate-500'}`}>{d.flex ? (d.flex >= 1000 ? `${(d.flex / 1000).toFixed(1)}k` : d.flex) : ''}</span>
-                {/* 今天那一條是金色，其他天是透光的松葉色 */}
-                <span className={`vbar !rounded-[11px] grow-y ${d.isToday ? 'tone-amber lit' : 'tone-emerald soft'}`} style={{ height: `${Math.max(6, (d.flex / weekMax) * 84)}px`, '--i': i }} />
+              <button key={d.ds} type="button" onClick={() => onOpenDay(d.ds)} className="press flex flex-col items-center" aria-label={`${d.day} 日 ${fmt(d.flex)}`}>
+                <span className="flex flex-col items-center justify-end h-[108px] w-7">
+                  <span className={`mb-1 font-num text-[11px] leading-none font-semibold tabular-nums ${d.isToday ? 'text-amber-700' : 'text-slate-500'}`}>{d.flex ? (d.flex >= 1000 ? `${(d.flex / 1000).toFixed(1)}k` : d.flex) : ''}</span>
+                  <span className={`vbar grow-y ${d.isToday ? 'tone-amber' : 'tone-emerald soft'}`} style={{ height: `${Math.max(3, (d.flex / weekMax) * 88)}px`, '--i': i }} />
+                </span>
+                <span className="self-stretch h-px" style={{ background: 'var(--hair)' }} />
+                <span className={`mt-1.5 w-[26px] h-[26px] grid place-items-center rounded-full text-[13px] leading-none font-semibold ${d.isToday ? 'ring-on' : 'text-slate-500'}`}>{d.wd}</span>
+                <span className="mt-1.5 flex gap-1">
+                  <i className={`pip tone-blue ${d.who.myself ? '' : 'off'}`} />
+                  <i className={`pip tone-rose ${d.who.partner ? '' : 'off'}`} />
+                </span>
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-2 mt-2">
-            {week.map((d) => (
-              <div key={d.ds} className="flex flex-col items-center gap-1.5">
-                <span className={`w-7 h-7 grid place-items-center rounded-full text-xs font-bold ${d.isToday ? 'btn-ink' : 'text-slate-500'}`}>{d.wd}</span>
-                <span className="flex gap-1">
-                  <span className={`w-1.5 h-1.5 rounded-full ${d.who.myself ? 'bg-blue-500' : 'bg-slate-300/70'}`} />
-                  <span className={`w-1.5 h-1.5 rounded-full ${d.who.partner ? 'bg-rose-500' : 'bg-slate-300/70'}`} />
-                </span>
-              </div>
-            ))}
+          <div className="flex justify-center gap-4 mt-3 text-[12px] leading-none font-semibold text-slate-500">
+            <span className="flex items-center gap-1.5"><i className="pip tone-blue" />士程有記帳</span>
+            <span className="flex items-center gap-1.5"><i className="pip tone-rose" />佳欣有記帳</span>
           </div>
-          <div className="flex justify-center gap-4 mt-3 text-[11px] font-semibold text-slate-500">
-            <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-blue-500" />士程有記帳</span>
-            <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" />佳欣有記帳</span>
-          </div>
-        </div>
+        </Card>
       </Section>
 
-      {/* ── 今年：三桶各是一個裝著液體的玻璃瓶 */}
-      <Section title={`${year} 年`} extra={<LinkButton onClick={onOpenBudget}>預算設定<ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} /></LinkButton>}>
-        <div className="glass-card p-5">
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
+      {/* ── 今年：三桶各是一顆玻璃球；水的顏色只看狀態，哪一桶看名字前面的圓點 */}
+      <Section title={`${year} 年`}>
+        <Card>
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+            <div>
               <div className="eyebrow">今年已花</div>
-              <Money value={ytdTotal} animate id={`home-ytd-${year}`} className="text-[34px] leading-tight money-ink" />
+              <Money value={ytdTotal} animate id={`home-ytd-${year}`} className={`mt-1 leading-none money-ink ${ytdTotal >= 1e6 ? 'text-[28px]' : 'text-[34px]'}`} />
             </div>
-            <div className="text-right shrink-0 pb-1">
-              <div className="font-num text-[22px] leading-none font-bold text-slate-900">{plan.yearTotal > 0 ? Math.round((ytdTotal / plan.yearTotal) * 100) : 0}<span className="text-sm ml-px">%</span></div>
-              <div className="text-xs text-slate-500 mt-1.5">年度預算 <span className="font-num font-semibold">{fmt(plan.yearTotal)}</span></div>
+            <div className="ml-auto text-right">
+              <div className="figure !leading-none">{plan.yearTotal > 0 ? Math.round((ytdTotal / plan.yearTotal) * 100) : 0}<span className="text-[12px] ml-px">%</span></div>
+              <button type="button" onClick={onOpenBudget} className="press flex items-center gap-1.5 -mb-2 pt-2 pb-2 text-[13px] leading-none font-semibold text-blue-700">年度預算 <span className="font-num">{fmt(plan.yearTotal)}</span><UiIcon name="chevR" tight /></button>
             </div>
           </div>
-          <div className="relative mt-3.5">
-            <StackTube parts={bucketRows.map((b) => ({ key: b.key, value: b.used, tone: b.tone }))} total={Math.max(plan.yearTotal, ytdTotal)} height={12} />
-            {yearPct !== null && <span className="absolute w-[2px] rounded-full bg-slate-700/70 pointer-events-none" style={{ left: `calc(${Math.min(1, yearPct) * 100}% - 1px)`, top: -3, bottom: -3 }} aria-hidden="true" />}
-          </div>
-          {yearPct !== null && <div className="text-[11px] text-slate-400 mt-2 text-right">刻度＝今年已過 {Math.round(yearPct * 100)}% 的時間</div>}
+          <StackTube className="mt-3.5" parts={bucketRows.map((b) => ({ key: b.key, value: b.used, tone: b.tone }))} total={Math.max(plan.yearTotal, ytdTotal)} marker={yearPct} />
+          {yearPct !== null && <div className="text-[12px] leading-tight font-medium text-slate-500 mt-2 text-right">刻度＝今年已過 {Math.round(yearPct * 100)}% 的時間</div>}
 
-          <div className="grid grid-cols-3 gap-3 mt-4">
+          <div className="grid grid-cols-3 gap-2 mt-4">
             {bucketRows.map((b) => {
               const p = b.budget > 0 ? b.used / b.budget : 0;
               const over = b.used > b.budget;
+              const tight = !over && yearPct !== null && p >= 0.9 && p > yearPct;      // 快用完了，而且走在時間前面
               return (
                 <div key={b.key} className="min-w-0 flex flex-col items-center">
-                  <Vessel tone={over ? 'red' : b.tone} pct={p} size={86}>
-                    <span className="font-num text-[20px] leading-none font-bold tracking-tight">{Math.round(p * 100)}<span className="text-[11px] ml-px">%</span></span>
-                  </Vessel>
-                  <div className="mt-3.5 text-[13px] font-bold text-slate-800 flex items-center gap-1.5"><Dot tone={b.tone} className="!w-2 !h-2" />{b.label}</div>
-                  <div className={`font-num text-[11px] font-semibold tabular-nums mt-0.5 ${over ? 'text-red-700' : 'text-slate-500'}`}>{short(b.used)} / {short(b.budget)}</div>
+                  <Vessel tone={over ? 'red' : tight ? 'orange' : 'emerald'} pct={p} size={84} value={Math.round(p * 100)} unit="%" />
+                  <div className="mt-3 text-[14px] leading-tight font-semibold text-slate-900 flex items-center gap-1.5"><Dot tone={b.tone} />{b.label}</div>
+                  <div className="font-num text-[12px] leading-tight font-medium tabular-nums mt-1 text-center text-slate-500"><span className="inline-block">{short(b.used)}／</span><span className="inline-block">{short(b.budget)}</span></div>
+                  {over && <div className="text-[12px] leading-tight font-semibold mt-1 text-red-700 whitespace-nowrap">已超支 <span className="font-num tabular-nums">{b.used - b.budget < 1e4 ? fmt(b.used - b.budget) : short(b.used - b.budget)}</span></div>}
                 </div>
               );
             })}
           </div>
-        </div>
+          {keptYear && <div className="flex items-center justify-end gap-2 mt-2 text-[13px] font-medium text-slate-500">這一年沒有超支<Seal text="守住" /></div>}
+        </Card>
       </Section>
     </div>
   );

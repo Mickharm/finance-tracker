@@ -1,18 +1,12 @@
 /* eslint-disable react-refresh/only-export-components -- context/hook/provider 同檔是刻意設計 */
 import * as React from 'react';
-import { Check, TriangleAlert, CircleAlert } from 'lucide-react';
 const { useState, useCallback } = React;
 
 const ToastContext = React.createContext({ showToast: () => {} });
 const useToast = () => React.useContext(ToastContext);
 
-const LOOK = {
-  success: { icon: Check, dot: 'bg-emerald-400 text-emerald-950' },
-  warning: { icon: TriangleAlert, dot: 'bg-amber-400 text-amber-950' },
-  error: { icon: CircleAlert, dot: 'bg-red-400 text-white' },
-};
-
-// 墨色玻璃膠囊：從底部導覽上方彈出來
+// 提示條：一條黑漆的膠囊（出錯是朱漆），從導覽列上方彈出來，不攔點擊。
+// showToast('已記下')；第二個參數給 'error' 就是出錯的樣子
 const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
   const showToast = useCallback((message, type = 'success') => {
@@ -24,19 +18,10 @@ const ToastProvider = ({ children }) => {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       <div
-        className="fixed left-1/2 -translate-x-1/2 z-[70] flex flex-col-reverse items-center gap-2 pointer-events-none w-[92%] max-w-sm"
-        style={{ bottom: 'calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 78px)' }}
+        className="toasts fixed left-1/2 -translate-x-1/2 z-[70] flex flex-col-reverse items-center gap-2 pointer-events-none w-[92%] max-w-sm"
         aria-live="polite"
       >
-        {toasts.map(t => {
-          const look = LOOK[t.type] || LOOK.success;
-          return (
-            <div key={t.id} className="toast max-w-full">
-              <span className={`toast-dot ${look.dot}`}>{React.createElement(look.icon, { className: 'w-3.5 h-3.5', strokeWidth: 3 })}</span>
-              <span className="min-w-0">{t.message}</span>
-            </div>
-          );
-        })}
+        {toasts.map(t => <div key={t.id} className={`toast max-w-full ${t.type === 'error' ? 'err' : ''}`}>{t.message}</div>)}
       </div>
     </ToastContext.Provider>
   );

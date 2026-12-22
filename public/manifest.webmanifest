@@ -6,8 +6,8 @@
   "scope": "/finance-tracker/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F6F0E4",
-  "theme_color": "#F6F0E4",
+  "background_color": "#200703",
+  "theme_color": "#FBF6EC",
   "icons": [
     {
       "src": "/finance-tracker/icon.png",

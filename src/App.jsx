@@ -2,7 +2,6 @@ import * as React from 'react';
 const { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } = React;
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import { collection, addDoc, query, orderBy, onSnapshot, deleteDoc, doc, setDoc, serverTimestamp, getDoc, runTransaction, where } from 'firebase/firestore';
-import { ChevronLeft, ChevronRight, Plus, CalendarDays, House, Settings as SettingsIcon, ChartNoAxesColumn, Wallet } from 'lucide-react';
 import { ToastProvider, useToast } from './components/Toast';
 import QuickAddSheet from './components/QuickAddSheet';
 import { ConfirmationModal, LoadingScreen } from './components/ui';
@@ -11,6 +10,7 @@ import { isUnlocked } from './lib/lock';
 import { DEFAULT_SETTINGS } from './lib/constants';
 import { Aurora, Segmented } from './components/glass';
 import { PixelLife } from './components/pixelScene';
+import { UiIcon } from './components/UiIcon';
 import { LEDGER_ID, appId, auth, db } from './lib/firebase';
 import { getTodayString, haptic } from './lib/utils';
 import HomeV2 from './views/HomeV2';
@@ -53,10 +53,10 @@ function AppContent() {
   // 2.0 導覽：5 個入口（總覽／明細／＋／分析／資產）。收入併入分析；
   // 持股、存股、佳欣儲蓄、淨值、房產併入資產；預算設定從總覽右上角進入。
   const TAB_ITEMS = [
-    { id: 'home',          label: '總覽', icon: House },
-    { id: 'calendar',      label: '明細', icon: CalendarDays },
-    { id: 'visualization', label: '分析', icon: ChartNoAxesColumn },
-    { id: 'assets',        label: '資產', icon: Wallet },
+    { id: 'home',          label: '總覽', icon: 'home' },
+    { id: 'calendar',      label: '明細', icon: 'calendar' },
+    { id: 'visualization', label: '分析', icon: 'bars' },
+    { id: 'assets',        label: '資產', icon: 'wallet' },
   ];
   // 每頁的大標題與上方的小字
   const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -587,8 +587,8 @@ function AppContent() {
   return (
     <div ref={rootRef} className="relative mx-auto max-w-md h-[100dvh] overflow-hidden text-slate-900 tabular-nums shadow-2xl">
       <Aurora />
-      {/* 背景的像素風景（京都・秋）＋最下面的舞台（兩個人、貓、茶席）；抽屜打開時舞台停下 */}
-      {appPhase === 'ready' && <PixelLife showStage={!quickAdd} />}
+      {/* 背景的像素風景（京都・秋）＋最下面的舞台（兩個人、貓、茶席）。只有總覽是清楚的，載入中與其他頁褪到很淡 */}
+      <PixelLife clear={appPhase === 'ready' && currentView === 'home'} stage={appPhase === 'ready'} view={activeView} />
 
       {/* Loading Screen - completely covers viewport until done, then unmounts */}
       {appPhase === 'loading' && (
@@ -600,7 +600,7 @@ function AppContent() {
         <>
           {/* ── 內容：整個畫面都能捲，頁首與底部導覽浮在上面 */}
           <main ref={mainRef} onScroll={onMainScroll} className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden scrollbar-hide px-4"
-            style={{ paddingTop: 'calc(var(--header-h) + 4px)', paddingBottom: 'calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 152px)' }}>
+            style={{ paddingTop: 'calc(var(--header-h) + 4px)', paddingBottom: 'calc(var(--dock-gap) + 184px)' }}>
             <div key={activeView}>
             {currentView === 'home' && (
               <HomeV2
@@ -662,7 +662,7 @@ function AppContent() {
             </div>
           </main>
 
-          {/* ── 頁首：大標題＋玻璃按鈕；分析、資產頁多一條子分頁 */}
+          {/* ── 頁首：今天的日期＋右邊的按鈕；分析、資產頁多一條子分頁 */}
           <header ref={headerRef} className="topbar" data-scrolled="false">
             <div className="topbar-fade" aria-hidden="true" />
             <div className="topbar-row">
@@ -674,16 +674,16 @@ function AppContent() {
               </div>
               <div className="flex items-center gap-2 shrink-0 pb-0.5">
                 {currentView === 'settings' && (
-                  <button onClick={() => handleViewChange('home')} className="btn btn-ink h-[38px] px-4 text-sm">完成</button>
+                  <button onClick={() => handleViewChange('home')} className="btn btn-ink h-9 px-4 text-[14px]">完成</button>
                 )}
                 {currentView === 'home' && (
                   <>
-                    <div className="glass flex items-center h-[38px] rounded-full px-0.5">
-                      <button onClick={() => handleDateNavigate(-1)} className="icon-btn !w-[34px] !h-[34px]" aria-label="上個月"><ChevronLeft className="w-[18px] h-[18px]" strokeWidth={2.4} /></button>
-                      <span className="font-num text-sm font-bold text-slate-800 tabular-nums whitespace-nowrap min-w-[2.9rem] text-center">{selectedDate.getFullYear() !== new Date().getFullYear() ? `${selectedDate.getFullYear()}/` : ''}{selectedDate.getMonth() + 1} 月</span>
-                      <button onClick={() => handleDateNavigate(1)} className="icon-btn !w-[34px] !h-[34px]" aria-label="下個月"><ChevronRight className="w-[18px] h-[18px]" strokeWidth={2.4} /></button>
+                    <div className="glass flex items-center h-10 rounded-full px-0.5">
+                      <button onClick={() => handleDateNavigate(-1)} className="icon-btn" aria-label="上個月"><UiIcon name="chevL" tight /></button>
+                      <span className="font-num text-[15px] leading-none font-bold tabular-nums whitespace-nowrap min-w-[2.9rem] text-center">{selectedDate.getFullYear() !== new Date().getFullYear() && <span className="block mb-0.5 text-[11px] font-semibold text-slate-500">{selectedDate.getFullYear()}</span>}{selectedDate.getMonth() + 1} 月</span>
+                      <button onClick={() => handleDateNavigate(1)} className="icon-btn" aria-label="下個月"><UiIcon name="chevR" tight /></button>
                     </div>
-                    <button onClick={() => handleViewChange('settings')} className="icon-btn glass" aria-label="預算設定"><SettingsIcon className="w-[18px] h-[18px]" strokeWidth={2.1} /></button>
+                    <button onClick={() => handleViewChange('settings')} className="icon-btn glass !w-10 !h-10" aria-label="預算設定"><UiIcon name="gear" /></button>
                   </>
                 )}
               </div>
@@ -696,7 +696,7 @@ function AppContent() {
             )}
           </header>
 
-          {/* ── 底部導覽：玻璃膠囊（選中的那格有一片會滑動的玻璃）＋墨色玻璃的「記一筆」 */}
+          {/* ── 底部導覽：紙膠囊（選中的那格是一片會滑動的和紙）＋黑漆的「記一筆」 */}
           <nav className="tabbar">
             <div className="tabbar-capsule glass">
               <span className="tabbar-thumb" style={{ '--i': activeTabIdx }} aria-hidden="true"><i key={activeTabIdx} /></span>
@@ -704,14 +704,14 @@ function AppContent() {
                 const isActive = currentView === tab.id || (tab.id === 'home' && currentView === 'settings');
                 return (
                   <button key={tab.id} onClick={() => handleViewChange(tab.id)} className="tab" aria-current={isActive ? 'page' : undefined}>
-                    <tab.icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.4 : 2} />
+                    <UiIcon name={tab.icon} />
                     <span className="tab-label">{tab.label}</span>
                   </button>
                 );
               })}
             </div>
-            <button onClick={() => handleViewChange('add')} aria-label="記一筆" className="fab glass-ink lacquer">
-              <Plus className="w-7 h-7" strokeWidth={2.4} />
+            <button onClick={() => handleViewChange('add')} aria-label="記一筆" className="fab lacquer">
+              <UiIcon name="plusBig" />
             </button>
           </nav>
 
@@ -783,6 +783,8 @@ export default function App() {
   return (
     <ToastProvider>
       <LockGate />
+      {/* 接手 index.html 的 pre-loader（同一片黑漆與圖示），掀開後露出後面的畫面 */}
+      <div className="boot-veil" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}icon.png`} alt="" /><span className="wait-dots"><i /><i /><i /></span></div>
     </ToastProvider>
   );
 }

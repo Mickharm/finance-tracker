@@ -1,54 +1,80 @@
 import { createElement, useId } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Trash2, ChevronLeft, ChevronRight, Plus, Inbox } from 'lucide-react';
 import { getTodayString, toLocalISOString } from '../lib/utils';
+import { artIcon } from '../lib/artIcons';
 import { PEOPLE, short } from '../lib/format';
 import { Money, Segmented, SheetShell, StackTube } from './glass';
 import { PixelFace } from './pixelScene';
+import { Sprite } from './Sprite';
+import { AnyIcon, UiIcon } from './UiIcon';
 
-// ─── 各頁共用元件（3.0 玻璃版） ─────────────────────────────────────────────
-// 原則：每頁最上面一張大玻璃卡放最重要的數字；清單是一組一組的玻璃清單，
-// 點一列從下方浮出抽屜編輯；新增也用同一個抽屜。
+// ─── 各頁共用元件 ───────────────────────────────────────────────────────────
+// 每頁的節奏：主卡（最重要的數字）→ 區段標題＋卡片 → 區段標題＋清單卡…，區段與區段之間 24（space-y-6）。
+// 點清單的一列從下方浮出抽屜編輯；新增也用同一個抽屜。
+//
+// 放東西的規則：
+//   · 直接壓在風景上的字只有區段標題（Section 的 title）。標題右邊要放字或連結，用 Pill／LinkButton（浮著的紙膠囊）；
+//     說明文字放進卡片裡（Divided 的 foot，或 .card-foot）。
+//   · 楓葉（Card 的 leaf）只給主卡與圖表卡，而且右上角沒有字或按鈕的時候；同一屏最多看得到兩片。
+//   · 漆（HeroButton、btn-ink）一個畫面最多一個，是那一頁最主要的「寫入」。其餘都是玻璃（btn-glass）。
+// 收 icon 的元件（HeroButton、IconDot、分段切換）給圖示名稱就好，例如 icon="plus"（名稱見 lib/uiGlyphs.js）。
 
-// 切換年份（各頁共用）：最多到今年（未來的年份沒有資料）
-export const YearSwitch = ({ year, onChange, suffix = '', max = new Date().getFullYear() }) => (
-  <span className="inline-flex items-center gap-0.5 -ml-1.5">
-    <button type="button" onClick={() => onChange(year - 1)} className="icon-btn !w-7 !h-7 text-slate-500" aria-label="前一年"><ChevronLeft className="w-4 h-4" strokeWidth={2.4} /></button>
-    <span className="text-[13px] font-bold text-slate-600 tabular-nums">{year}{suffix}</span>
-    <button type="button" onClick={() => year < max && onChange(year + 1)} disabled={year >= max} className="icon-btn !w-7 !h-7 text-slate-500" aria-label="下一年"><ChevronRight className="w-4 h-4" strokeWidth={2.4} /></button>
-  </span>
+// ─── 卡片 ────────────────────────────────────────────────────────────────
+// 大卡：主卡、圖表卡。內距 20（下 16），想改就在 className 給（例如 px-4）；tint 給 'tint-rose' 這種，在紙上疊一層淡色
+export const Card = ({ leaf = false, tint = '', className = '', children, ...rest }) => (
+  <div className={`glass-card pad ${leaf ? 'leaf' : ''} ${tint} ${className}`} {...rest}>{children}</div>
 );
 
-// 頁首大玻璃卡：標籤、會數數的大數字、一行說明，下面可以再放圖或比例條（children）
-// amount 給數字會有數數動畫；也可以用 value 直接給已排版好的內容
-export const Hero = ({ label, value, amount, digits = 0, prefix = '$', sub, action, tone = '', tint = '', id, children }) => (
-  <section className={`glass-card ${tint} p-5`}>
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0 flex-1">
-        <div className="eyebrow">{label}</div>
-        <div className={`mt-1.5 truncate ${tone}`}>
-          {amount !== undefined
-            ? <Money value={amount} digits={digits} prefix={prefix} animate id={id} className={`text-[42px] leading-[1.05] ${tone ? '' : 'money-ink'}`} />
-            : <span className="money text-[42px] leading-[1.05]">{value}</span>}
-        </div>
-        {sub && <div className="text-[13px] leading-snug text-slate-500 mt-2">{sub}</div>}
+// 小磚：今天的兩張、三格統計。內距 14；給 onClick 就變成按鈕
+export const Tile = ({ tint = '', onClick, className = '', children, ...rest }) => createElement(
+  onClick ? 'button' : 'div',
+  { ...(onClick ? { type: 'button', onClick } : {}), className: `glass-card r-tile pad ${onClick ? 'press text-left' : ''} ${tint} ${className}`, ...rest },
+  children,
+);
+
+// 小磚或卡片裡的一格數字：小標＋22 的數字
+export const Figure = ({ label, children, sub, className = '' }) => (
+  <div className={`min-w-0 ${className}`}>
+    <div className="text-[12px] leading-tight font-semibold text-slate-500 truncate">{label}</div>
+    <div className="figure mt-1">{children}</div>
+    {sub && <div className="text-[12px] leading-tight font-medium text-slate-500 mt-1">{sub}</div>}
+  </div>
+);
+
+// 每頁最上面的主卡：標籤、會數數的大數字、一行說明，下面可以再放圖或進度條（children）。
+// amount 給數字會有數數動畫；也可以用 value 直接給已排版好的內容。
+// 右上角有按鈕（action）時不放楓葉；seal 是蓋在右下角的朱印（Seal.jsx）
+export const Hero = ({ label, value, amount, digits = 0, prefix = '$', sub, action, tone = '', tint = '', id, seal, children }) => {
+  const chars = Math.abs(Number(amount) || 0).toLocaleString(undefined, { maximumFractionDigits: digits }).length;
+  return (
+    <section className={`glass-card pad ${action ? '' : 'leaf'} ${tint}`}>
+      <div className={`flex items-center justify-between gap-3 ${action ? 'min-h-9 -mt-1' : ''}`}>
+        <div className="eyebrow min-w-0">{label}</div>
+        {action}
       </div>
-      {action}
-    </div>
-    {children && <div className="mt-4">{children}</div>}
-  </section>
-);
+      <div className={`mt-1 ${tone}`}>
+        {amount !== undefined
+          ? <Money value={amount} digits={digits} prefix={prefix} animate id={id} className={`money-hero ${chars > 10 ? 'long' : ''} ${tone ? '' : 'money-ink'}`} />
+          : <span className="money money-hero">{value}</span>}
+      </div>
+      {sub && <div className="text-[13px] leading-snug font-medium text-slate-500 mt-1.5">{sub}</div>}
+      {children && <div className="mt-4">{children}</div>}
+      {seal && <div className="absolute right-4 bottom-3">{seal}</div>}
+    </section>
+  );
+};
 
-// 頁首右上的主要操作（記收入、買入…）
+// 主卡右上角的主要動作（＋記收入、結算、＋買入…）
 export const HeroButton = ({ icon, label, onClick }) => (
-  <button type="button" onClick={onClick} className="btn btn-ink shrink-0 pl-3 pr-3.5 py-2 text-[13px]">
-    {icon && createElement(icon, { className: 'w-3.5 h-3.5', strokeWidth: 2.6 })}{label}
+  <button type="button" onClick={onClick} className="btn btn-ink h-9 shrink-0 px-3.5 text-[14px]">
+    {icon && <AnyIcon icon={icon} className="w-3.5 h-3.5" strokeWidth={2.6} />}{label}
   </button>
 );
 
+// 區段：卡片外的標題（20/800，有紙色光暈）＋右邊的東西＋內容
 export const Section = ({ title, extra, children, className = '' }) => (
   <section className={className}>
-    <div className="flex items-center justify-between gap-3 px-1.5 mb-2.5 min-h-[26px]">
+    <div className="sec-head">
       <h3 className="sec-title min-w-0">{title}</h3>
       {extra}
     </div>
@@ -56,61 +82,104 @@ export const Section = ({ title, extra, children, className = '' }) => (
   </section>
 );
 
+// 標題右邊的小字（合計、幾筆）與連結（看全年、全部 30 年）：浮著的紙膠囊
+export const Pill = ({ children, className = '' }) => <span className={`float-pill ${className}`}>{children}</span>;
 export const LinkButton = ({ children, onClick }) => (
-  <button type="button" onClick={onClick} className="press text-[13px] font-semibold text-slate-500 flex items-center gap-0.5 px-1 py-0.5 rounded-lg">{children}</button>
+  <button type="button" onClick={onClick} className="float-pill press">{children}</button>
 );
 
-// 區塊標題右邊的圓形「＋」
+// 標題右邊的圓形「＋」
 export const AddButton = ({ onClick, label }) => (
-  <button type="button" onClick={onClick} className="icon-btn btn-glass !w-7 !h-7" aria-label={label}><Plus className="w-4 h-4" strokeWidth={2.6} /></button>
+  <button type="button" onClick={onClick} className="icon-btn btn-glass shrink-0 -my-0.5" aria-label={label}><UiIcon name="plus" tight /></button>
 );
 
-// 色點（圖例用）
-export const Dot = ({ tone, className = '' }) => (
-  <span className={`tone-${tone} inline-block w-2.5 h-2.5 rounded-full shrink-0 ${className}`} style={{ background: 'linear-gradient(150deg, var(--a), var(--b))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.6), 0 2px 4px -1px var(--glow)' }} />
+// 切換年份（各頁共用）：最多到今年（未來的年份沒有資料）
+export const YearSwitch = ({ year, onChange, suffix = '', max = new Date().getFullYear() }) => (
+  <span className="inline-flex items-center gap-0.5 -ml-2">
+    <button type="button" onClick={() => onChange(year - 1)} className="icon-btn !w-8 !h-8" aria-label="前一年"><UiIcon name="chevL" tight /></button>
+    <span className="text-[14px] font-bold text-slate-700 tabular-nums">{year}{suffix}</span>
+    <button type="button" onClick={() => year < max && onChange(year + 1)} disabled={year >= max} className="icon-btn !w-8 !h-8" aria-label="下一年"><UiIcon name="chevR" tight /></button>
+  </span>
 );
 
-// 玻璃清單裡的一列。沒有 onClick 時用 div（裡面可以再放按鈕，例如「刪除」）
+// ─── 清單 ────────────────────────────────────────────────────────────────
+// 清單卡：放 Row。foot 是最下面的一句說明（用細線隔開）
+export const Divided = ({ children, foot, className = '' }) => (
+  <div className={`glass-card list ${className}`}>{children}{foot && <div className="card-foot">{foot}</div>}</div>
+);
+
+// 清單裡的一列。left 放 IconDot／CategoryIcon／PersonDot／Brush，沒有就靠左對齊；右邊兩行：金額在上、變化在下。
+// 沒有 onClick 時用 div（裡面可以再放按鈕，例如「刪除」）
 export const Row = ({ left, title, sub, right, rightSub, onClick, muted = false }) => createElement(
   onClick ? 'button' : 'div',
-  { ...(onClick ? { type: 'button', onClick } : {}), className: 'row' },
+  { ...(onClick ? { type: 'button', onClick } : {}), className: `row ${left ? '' : 'bare'}` },
   <>
     {left}
     <div className="flex-1 min-w-0">
-      <div className={`text-[15px] leading-snug font-semibold truncate ${muted ? 'text-slate-400' : 'text-slate-800'}`}>{title}</div>
-      {sub && <div className="text-xs text-slate-500 truncate mt-0.5">{sub}</div>}
+      <div className={`row-t truncate ${muted ? 'text-slate-500' : ''}`}>{title}</div>
+      {sub && <div className="row-s truncate">{sub}</div>}
     </div>
     <div className="text-right shrink-0">
-      <div className={`font-num text-[15px] leading-snug tabular-nums font-bold ${muted ? 'text-slate-400' : 'text-slate-800'}`}>{right}</div>
-      {rightSub && <div className="font-num text-xs tabular-nums font-semibold mt-0.5">{rightSub}</div>}
+      <div className={`row-n ${muted ? 'text-slate-500' : ''}`}>{right}</div>
+      {rightSub && <div className="row-d">{rightSub}</div>}
     </div>
   </>,
 );
 
-export const Divided = ({ children, className = '' }) => (
-  <div className={`glass-card r-tile list ${className}`}>{children}</div>
-);
-
-export const Empty = ({ children }) => (
-  <div className="flex flex-col items-center gap-2 text-center text-[13px] text-slate-400 py-8">
-    <Inbox className="w-6 h-6 text-slate-300" strokeWidth={1.6} />
-    <span>{children}</span>
+// 還沒有資料。預設是一張卡：阿奇坐在空紙箱裡（圖還沒畫好時是在睡覺）＋一行字，action 可以再放一顆玻璃按鈕。
+//   small  清單裡某一小段是空的：只有一行字，不放圖
+//   bare   已經在卡片或抽屜裡面了，不要再包一層卡
+export const Empty = ({ children, action, small = false, bare = false }) => (
+  <div className={`${bare ? '' : 'glass-card'} flex flex-col items-center text-center px-5 ${small ? 'py-4' : 'pt-7 pb-6'}`}>
+    {!small && <Sprite who="cat" act={['box', 'sleep']} className="mb-3" />}
+    <span className={`leading-snug font-medium text-slate-500 ${small ? 'text-[14px]' : 'text-[15px]'}`}>{children}</span>
+    {action && <div className="mt-4">{action}</div>}
   </div>
 );
 
-// 人像：士＝藍、欣＝紅梅
-// 4.0：換成兩個人的像素頭像（從舞台上的像素小人裁出來）
-export const PersonDot = ({ owner, size = 'w-9 h-9 text-sm' }) => {
-  const who = owner === 'partner' ? 'partner' : 'myself';
-  return <span className={`face ${who === 'partner' ? 'face-her' : 'face-me'} ${size}`} role="img" aria-label={PEOPLE[who].name}><PixelFace who={who} /></span>;
+// ─── 人、圖示、色點 ───────────────────────────────────────────────────────
+// 頭像：和舞台上同一個人的像素半身像。只有 64、48、40 三種大小（圖不縮放，圓越小只是裁得越多）；
+// 放不下 40 的地方不放頭像，用 PersonName。owner="cat" 是阿奇
+const FACE_NAME = { myself: PEOPLE.myself.name, partner: PEOPLE.partner.name, cat: '阿奇' };
+export const PersonDot = ({ owner, size = 40 }) => {
+  const who = FACE_NAME[owner] ? owner : 'myself';
+  return <span className={`face ${size === 64 ? 'f64' : size === 48 ? 'f48' : ''}`} role="img" aria-label={FACE_NAME[who]}><PixelFace who={who} /></span>;
 };
 
-// 圖示球：tone＝emerald／indigo／amber／blue／rose／red／cyan／slate
-export const IconDot = ({ icon, tone = 'slate', size = 'w-9 h-9' }) => (
-  <span className={`orb-icon orb-${tone} ${size}`}>{createElement(icon, { className: 'w-[17px] h-[17px]', strokeWidth: 2 })}</span>
-);
+// 小圓點（圖例、分桶、人）：8pt
+export const Dot = ({ tone, className = '' }) => <span className={`tone-${tone} inline-block w-2 h-2 rounded-full shrink-0 ${className}`} style={{ background: 'var(--b)' }} />;
 
-// 分段切換
+// 圓點＋名字：圖例，或放不下頭像的地方
+export const PersonName = ({ owner, className = '' }) => {
+  const p = PEOPLE[owner === 'partner' ? 'partner' : 'myself'];
+  return <span className={`inline-flex items-center gap-1.5 font-semibold ${p.text} ${className}`}><Dot tone={p.tone} />{p.name}</span>;
+};
+
+// 選人的大磚（鎖定畫面、第一次問這支手機是誰的）：120×148（矮螢幕 132），64 的頭像＋名字
+export const PersonTile = ({ owner, onClick }) => {
+  const p = PEOPLE[owner];
+  return (
+    <button type="button" onClick={onClick} className={`press glass-card r-tile ${p.tint} w-[120px] h-[148px] [@media(max-height:700px)]:h-[132px] flex flex-col items-center justify-center gap-3`}>
+      <PersonDot owner={owner} size={64} />
+      <span className={`text-[18px] leading-none font-bold ${p.text}`}>{p.name}</span>
+    </button>
+  );
+};
+
+// 圖示座（清單列最前面）：40 的方圓座。art 給彩色小圖的名稱（assets/art/icons/ 的檔名，例如 "ico-bank"），
+// 還沒有那張圖就用 icon（圖示名稱或 Lucide 元件）。資產與阿奇的頁面底色用預設的墨；
+// round 是圓的，給存入／提領那種進出的列（進 tone="emerald" icon="deposit"、出 tone="red" icon="withdraw"）
+export const IconDot = ({ icon = 'dot', art, tone = 'slate', round = false }) => {
+  const pic = art && artIcon(art);
+  return (
+    <span className={`orb-icon orb-${tone} ${round ? 'round' : ''}`} aria-hidden="true">
+      {pic ? <img src={pic} alt="" draggable="false" className="cat-art" /> : <AnyIcon icon={icon} className="w-5 h-5" strokeWidth={1.75} />}
+    </span>
+  );
+};
+
+// ─── 選擇與輸入 ──────────────────────────────────────────────────────────
+// 分段切換（見 glass.jsx 的 Segmented）
 export const Seg = ({ options, value, onChange, size = 'md' }) => (
   <Segmented options={options} value={value} onChange={onChange} size={size} />
 );
@@ -124,18 +193,14 @@ export const Chips = ({ options, value, onChange }) => (
   </div>
 );
 
+// 兩個人二選一
 export const PersonPick = ({ value, onChange }) => (
   <div className="grid grid-cols-2 gap-2.5">
-    {Object.entries(PEOPLE).map(([k, p]) => {
-      const on = value === k;
-      return (
-        <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={on}
-          className={`press flex items-center gap-2.5 p-2 pr-3 rounded-[20px] transition-all ${on ? `glass-card !rounded-[20px] ${p.tint}` : 'glass-well opacity-60'}`}>
-          <PersonDot owner={k} size="w-8 h-8 text-[13px]" />
-          <span className={`text-[15px] font-bold ${on ? p.text : 'text-slate-500'}`}>{p.name}</span>
-        </button>
-      );
-    })}
+    {Object.entries(PEOPLE).map(([k, p]) => (
+      <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} className={`pick ${p.tint}`}>
+        <PersonDot owner={k} />{p.name}
+      </button>
+    ))}
   </div>
 );
 
@@ -143,8 +208,8 @@ export const PersonPick = ({ value, onChange }) => (
 export const MoneyInput = ({ value, onChange, autoFocus, prefix = '$', placeholder = '0', decimals = false }) => {
   const shown = value === '' || value === null || value === undefined ? '' : (decimals ? String(value) : Number(value).toLocaleString());
   return (
-    <div className="field flex items-baseline justify-end gap-1.5 !py-2.5 !px-4 !rounded-[20px]">
-      <span className="font-num text-[22px] font-semibold text-slate-400">{prefix}</span>
+    <div className="field field-row field-big">
+      <span className="font-num text-[20px] font-semibold text-slate-500">{prefix}</span>
       <input inputMode={decimals ? 'decimal' : 'numeric'} autoFocus={autoFocus} value={shown} placeholder={placeholder}
         onChange={(e) => {
           const raw = e.target.value.replace(/[^\d.]/g, '');
@@ -153,7 +218,7 @@ export const MoneyInput = ({ value, onChange, autoFocus, prefix = '$', placehold
           const n = Number(raw.split('.')[0]);
           if (Number.isFinite(n)) onChange(n);
         }}
-        className="font-num text-[40px] leading-tight font-bold tracking-tight text-right text-slate-900 tabular-nums bg-transparent outline-none min-w-0 w-full" />
+        className="font-num !text-[34px] font-bold tracking-tight text-right text-slate-900 tabular-nums" />
     </div>
   );
 };
@@ -173,7 +238,7 @@ export const SmallInput = ({ label, suffix, ...props }) => (
     {label && <span className="block eyebrow mb-1.5 truncate">{label}</span>}
     <span className="field field-row">
       <input {...props} className="tabular-nums font-num font-semibold text-slate-800" />
-      {suffix && <span className="text-xs font-semibold text-slate-400">{suffix}</span>}
+      {suffix && <span className="text-[13px] font-semibold text-slate-500">{suffix}</span>}
     </span>
   </label>
 );
@@ -205,22 +270,23 @@ export const DatePick = ({ value, onChange }) => {
   );
 };
 
-// 底部抽屜：把手＋標題列＋可捲內容＋固定底部按鈕；鍵盤出現時整張往上推
+// ─── 抽屜 ────────────────────────────────────────────────────────────────
+// 把手＋標題列＋可捲內容＋固定在底部的按鈕（左：玻璃朱字的刪除，右：漆的儲存）；鍵盤出現時整張往上推。
 // 用 portal 掛到 body，z-[55]：比頁首、導覽高，但比確認刪除的對話框低。
 export const Sheet = ({ title, onClose, children, onSubmit, submitLabel = '儲存', submitDisabled = false, onDelete, deleteLabel = '刪除' }) => createPortal(
   <SheetShell onClose={onClose}>
-    <div className="flex items-center justify-between gap-3 pl-6 pr-4 pt-1 pb-3">
-      <h3 className="text-[20px] font-bold tracking-tight text-slate-900 truncate">{title}</h3>
-      <button type="button" onClick={onClose} className="icon-btn glass-well !w-8 !h-8 text-slate-500 shrink-0" aria-label="關閉"><X className="w-4 h-4" strokeWidth={2.6} /></button>
+    <div className="flex items-center justify-between gap-3 px-4 pt-1 pb-1.5">
+      <h3 className="text-[20px] font-extrabold tracking-tight text-slate-900 truncate">{title}</h3>
+      <button type="button" onClick={onClose} className="icon-btn btn-glass shrink-0" aria-label="關閉"><UiIcon name="close" tight /></button>
     </div>
-    <div data-keep-scroll className="px-5 pb-4 overflow-y-auto space-y-4 flex-1 scrollbar-hide">{children}</div>
+    <div className="sheet-body"><div data-keep-scroll className="scrollbar-hide space-y-4">{children}</div></div>
     {(onSubmit || onDelete) && (
-      <div className="px-5 pt-1 pb-5 flex gap-2.5">
+      <div className="px-4 pb-5 flex gap-2.5">
         {onDelete && (
-          <button type="button" onClick={onDelete} className="btn btn-danger px-4 h-[52px] text-sm"><Trash2 className="w-4 h-4" />{deleteLabel}</button>
+          <button type="button" onClick={onDelete} className="btn btn-danger h-14 min-w-24 px-4 text-[15px]">{deleteLabel}</button>
         )}
         {onSubmit && (
-          <button type="button" onClick={onSubmit} disabled={submitDisabled} className="btn btn-ink flex-1 h-[52px] text-base min-w-0"><span className="truncate">{submitLabel}</span></button>
+          <button type="button" onClick={onSubmit} disabled={submitDisabled} className="btn btn-ink flex-1 h-14 text-[17px] min-w-0"><span className="truncate">{submitLabel}</span></button>
         )}
       </div>
     )}
@@ -228,7 +294,8 @@ export const Sheet = ({ title, onClose, children, onSubmit, submitLabel = '儲�
   document.body,
 );
 
-// 一條橫向堆疊比例條：parts = [{ key, value, tone }]
+// ─── 圖 ──────────────────────────────────────────────────────────────────
+// 一條橫向堆疊的比例條：parts = [{ key, value, tone }]
 export const StackBar = ({ parts, height = 10 }) => <StackTube parts={parts} height={height} />;
 
 // 單調三次曲線（不會衝過資料點）
@@ -252,11 +319,12 @@ const smoothPath = (pts) => {
   return d;
 };
 
-// 折線（面積）圖：points = [{ x: label, y }]；線會「畫」出來，最後一點有光暈
-export const LineChart = ({ points, height = 132, color = '#5B7BA8', color2, formatY = short, highlightLast = true, baseline = null }) => {
+// 走勢線：points = [{ x: label, y }]，線會「畫」出來，最後一點是一顆紙色的圓點。放在 Card leaf 裡（px-4 pb-2.5）。
+// color：淨值 '#2B2622'（家裡的總數，像一筆墨線）、佳欣儲蓄 '#BA7A7E'、阿奇體重 '#B78C3A'、房貸月付 '#6C7EA0'
+export const LineChart = ({ points, height = 132, color = '#2B2622', formatY = short, highlightLast = true, baseline = null }) => {
   const uid = useId().replace(/:/g, '');
-  if (!points || points.length < 2) return <div className="text-[13px] text-slate-400 text-center py-9">累積兩筆以上紀錄後顯示趨勢</div>;
-  const W = 320; const H = height; const padT = 18; const padB = 20;
+  if (!points || points.length < 2) return <div className="text-[14px] font-medium text-slate-500 text-center py-9">累積兩筆以上紀錄後顯示趨勢</div>;
+  const W = 320; const H = height; const padT = 20; const padB = 20;
   const ys = points.map((p) => p.y);
   const lo = Math.min(...ys, baseline ?? Infinity); const hi = Math.max(...ys, baseline ?? -Infinity);
   const range = hi - lo || 1;
@@ -267,27 +335,24 @@ export const LineChart = ({ points, height = 132, color = '#5B7BA8', color2, for
   const area = `${line} L${X(points.length - 1).toFixed(1)},${H - padB} L${X(0).toFixed(1)},${H - padB} Z`;
   const last = points[points.length - 1];
   const [lx, ly] = xy[xy.length - 1];
-  const c2 = color2 || color;
+  const text = { fontSize: 11, fontWeight: 600, fill: 'var(--color-slate-500)' };
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" style={{ height }} role="img">
       <defs>
-        <linearGradient id={`a${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.3" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient>
-        <linearGradient id={`l${uid}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={c2} stopOpacity="0.55" /><stop offset="100%" stopColor={color} /></linearGradient>
+        <linearGradient id={`a${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.14" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient>
       </defs>
-      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={padT + f * (H - padT - padB)} y2={padT + f * (H - padT - padB)} className="chart-grid" strokeWidth="1" strokeDasharray="2 5" />)}
-      {baseline !== null && <line x1="0" x2={W} y1={Y(baseline)} y2={Y(baseline)} stroke="#A69C90" strokeDasharray="3 3" strokeWidth="1" />}
+      {[0, 0.5, 1].map((f) => <line key={f} x1="0" x2={W} y1={padT + f * (H - padT - padB)} y2={padT + f * (H - padT - padB)} className="chart-grid" strokeWidth="0.5" />)}
+      {baseline !== null && <line x1="0" x2={W} y1={Y(baseline)} y2={Y(baseline)} stroke="rgba(58,46,38,.52)" strokeDasharray="4 2" strokeWidth="1" />}
       <path d={area} fill={`url(#a${uid})`} className="fade-up" style={{ animationDelay: '0.35s', animationDuration: '0.9s' }} />
-      <path d={line} fill="none" stroke={color} strokeOpacity="0.28" strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards', filter: 'blur(4px)' }} />
-      <path d={line} fill="none" stroke={`url(#l${uid})`} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards' }} />
+      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards' }} />
       {highlightLast && (
         <g className="pop" style={{ animationDelay: '1.05s', transformOrigin: `${lx}px ${ly}px` }}>
-          <circle cx={lx} cy={ly} r="9" fill={color} opacity="0.2" style={{ transformOrigin: `${lx}px ${ly}px`, animation: 'breathe 2.6s ease-in-out infinite' }} />
-          <circle cx={lx} cy={ly} r="4.5" fill="#fff" stroke={color} strokeWidth="2.6" />
+          <circle cx={lx} cy={ly} r="5.5" fill={color} /><circle cx={lx} cy={ly} r="3.5" fill="var(--card)" />
         </g>
       )}
-      <text x="6" y={H - 5} fontSize="10.5" fontWeight="600" fill="#A69C90">{points[0].x}</text>
-      <text x={W - 6} y={H - 5} fontSize="10.5" fontWeight="600" fill="#A69C90" textAnchor="end">{last.x}</text>
-      <text x="6" y="11" fontSize="10.5" fontWeight="600" fill="#A69C90">最高 {formatY(hi)}</text>
+      <text x="6" y={H - 4} {...text}>{points[0].x}</text>
+      <text x={W - 6} y={H - 4} {...text} textAnchor="end">{last.x}</text>
+      <text x="6" y="12" {...text}>最高 {formatY(hi)}</text>
     </svg>
   );
 };

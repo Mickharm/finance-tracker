@@ -63,6 +63,21 @@ const getCategoryIcon = (category, group) => {
   return CATEGORY_ICONS[c] || GROUP_ICONS[g] || CircleDashed;
 };
 
+// 分類 → 圖案的概念代號（圖檔是 assets/art/icons/cat-<代號>.png）。圖示跟著概念走，之後改分類名稱不用重畫
+const ICON_IDS = {
+  '日常飲食': 'meal', '糧食補給': 'grocery', '交通/油資': 'fuel', '水/電費': 'utility', '治裝/美容': 'clothes',
+  '運動/娛樂': 'sport', '手機話費': 'phone', '影視相關': 'subscription', '生產力工具': 'subscription',
+  '房貸': 'mortgage', '學貸': 'studentloan', '雜支': 'misc', '房屋雜支': 'daily', '所得稅務': 'incometax',
+  '汽機車稅務': 'cartax', '汽車保險': 'cartax', '汽車保養': 'carcare', '汽機車維修': 'carcare', '管理/網路費': 'community',
+  '個人保險': 'insurance', '過年紅包': 'redpacket', '生日禮物': 'gift', '機票/飯店': 'travel', '各類票券': 'travel',
+  '食物/貓砂': 'catfood', '玩具/生活用品': 'catfood', '洗澡/清潔': 'catcare',
+};
+const getCategoryIconId = (category, group, type) => {
+  const c = norm(category);
+  if (c === '醫療相關') return type === 'annual' ? 'catcare' : 'medical';
+  return ICON_IDS[c] || 'unknown';
+};
+
 // 三桶色調：年度＝琥珀（amber）、固定＝靛紫（indigo）、彈性＝薄荷綠（emerald）
 const getBucketTone = (type, group) => {
   if (type === 'annual') return 'annual';
@@ -77,4 +92,4 @@ const BUCKET_TONE_CLASSES = {
   annual: 'orb-amber',
 };
 
-export { getCategoryIcon, getBucketTone, BUCKET_TONE_CLASSES };
+export { getCategoryIcon, getCategoryIconId, getBucketTone, BUCKET_TONE_CLASSES };
