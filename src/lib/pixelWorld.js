@@ -523,6 +523,8 @@ function makeStage (canvas) {
       const pop = a.emote.t < 0.1 ? 1 : 0
       // 對話框左下的尖角指向頭；貓要指向臉那一側
       const hx = a.isCat ? (a.pose === 'sleep' ? x0 + (a.dir > 0 ? s.w - 8 : 4) : A(a.x) + a.dir * 5) : A(a.x)
+      // 貓的對話框剛好在人臉的高度：有人在那裡就先不畫，不要蓋住臉
+      if (a.isCat && [him, her].some((p) => p.x > hx * PX - 16 && p.x < (hx + b.width) * PX + 14)) return
       bx.drawImage(b, hx - 1, Math.max(0, y0 - b.height + (a.isCat ? 2 : 0) - pop))
     })
 
