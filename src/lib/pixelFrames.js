@@ -13,5 +13,3 @@ export const FRAMES = {
 }
 // 整張圖就是一格的（鹿），腳的位置；對話框的尖角在左下
 export const WHOLE = { stag: [13, 37], doe: [13, 32], doeDown: [13, 22], doeGraze: [18, 23] }
-// 頭上的泡泡用哪一張（icons/bubble-<編號>.png）。資料夾裡有同名的圖（例如 bubble-cash.png）就用那張，這裡的編號是還沒畫好時先用的
-export const BUBBLE_OF = { heart: '03', note: '04', zzz: '05', sweat: '06', anger: '07', matcha: '08', dango: '09', star: '10', cash: '10', coin: '10', stock: '10', bang: '06', bag: '10', pouch: '10', house: '10', bento: '09', fish: '03', dots: '04' }

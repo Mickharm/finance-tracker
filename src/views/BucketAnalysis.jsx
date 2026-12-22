@@ -57,7 +57,8 @@ const BucketAnalysis = ({ transactions, settings, flexMonthly, onRequestHistory,
   const [cat, setCat] = useState(null); // 選中的分類：`${type}|${category}`
   const [shown, setShown] = useState(PAGE);
   const isFixed = useMemo(() => makeFixedMatcher(settings), [settings]);
-  const plan = budgetPlan(settings, flexMonthly);
+  // 每月預算用「正在看的那一年」的設定與額度；那一年沒有存過設定時才用手上這份
+  const plan = budgetPlan(settings.byYear?.[year] || settings, settings.flexByYear?.[year] ?? flexMonthly, { year, month: selMonth });
 
   const yearAll = useMemo(() => transactions.filter((t) => String(t.date || '').startsWith(`${year}-`)), [transactions, year]);
 

@@ -160,7 +160,7 @@ function decodeFields_(fields) {
 
 // ─── 計算（純函式，不碰試算表） ───────────────────────────────────────────
 // 和 App 同一套規則：type 是 annual → 年度；備註＋分類對上固定支出項目 → 固定；其餘 → 彈性。
-// 年度預算 = 固定 × 12 + 彈性額度 × 12 + 年度項目預算（App 總覽上的「年度預算」）。
+// 年度預算 = 全年固定（逐月加）+ 彈性額度 × 12 + 年度項目預算（App 總覽上的「年度預算」）。
 function buildYear_(year, txs, cfg, flexMonthly, today, notes) {
   const amt = (t) => Number(t.amount) || 0;
   const norm = (s) => String(s == null ? '' : s).trim();
@@ -169,9 +169,12 @@ function buildYear_(year, txs, cfg, flexMonthly, today, notes) {
   const fixedKeys = {};
   (cfg.recurringItems || []).forEach((i) => { fixedKeys[`${norm(i.name)}|${norm(i.category)}`] = true; });
   const bucketOf = (t) => (t.type === 'annual' ? 'annual' : fixedKeys[`${norm(t.note)}|${norm(t.category)}`] ? 'fixed' : 'flex');
-  const fixedMonthly = (cfg.recurringItems || []).filter((i) => i.active).reduce((s, i) => s + (Number(i.amount) || 0), 0);
   const annualBudget = (cfg.annualGroups || []).reduce((s, g) => s + (g.items || []).reduce((a, i) => a + (Number(i.budget) || 0), 0), 0);
   const zeros = () => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  // 固定支出可以設從幾月開始（from）、到幾月為止（until），所以每個月的預算可能不一樣；預算欄顯示最近一個月的
+  const isOn = (i, ym) => i.active && (!i.from || String(i.from).slice(0, 7) <= ym) && (!i.until || ym <= String(i.until).slice(0, 7));
+  const fixedByMonth = zeros().map((_, m) => (cfg.recurringItems || []).filter((i) => isOn(i, `${year}-${String(m + 1).padStart(2, '0')}`)).reduce((s, i) => s + (Number(i.amount) || 0), 0));
+  const fixedMonthly = fixedByMonth[Math.max(0, elapsed - 1)];
 
   const list = txs.filter((t) => String(t.date || '').slice(0, 4) === String(year))
     .filter((t) => !(amt(t) === 0 && NO_SPEND_NOTES.indexOf(norm(t.note)) >= 0))                 // 「沒花錢」的標記不算
@@ -214,11 +217,11 @@ function buildYear_(year, txs, cfg, flexMonthly, today, notes) {
 
   const total = months.reduce((s, v) => s + v, 0);
   const extraTotal = ledger.filter((t) => t.source === '補記').reduce((s, t) => s + t.amount, 0);
-  const yearBudget = fixedMonthly * 12 + flexMonthly * 12 + annualBudget;
+  const yearBudget = fixedByMonth.reduce((s, v) => s + v, 0) + flexMonthly * 12 + annualBudget;
   const labels = zeros().map((_, i) => (notes[`${year}-${i + 1}`] || ''));
   const big = ledger.filter((t) => t.amount >= CFG.bigItem).sort((x, y) => y.amount - x.amount);
   const sections = [monthlySection, annualSection, otherSection].filter((s) => s.groups.length);
-  return { year, elapsed, total, extraTotal, avg: elapsed ? total / elapsed : 0, yearBudget, fixedMonthly, flexMonthly, annualBudget, months, buckets, sections, big, ledger, labels };
+  return { year, elapsed, total, extraTotal, avg: elapsed ? total / elapsed : 0, yearBudget, fixedMonthly, fixedByMonth, flexMonthly, annualBudget, months, buckets, sections, big, ledger, labels };
 }
 
 // ─── 畫到試算表 ───────────────────────────────────────────────────────────
@@ -270,16 +273,16 @@ function renderSummary_(sh, m, stamp) {
   g.add(['', '預算', '1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月', '合計', '結餘'], { bg: COLOR.head, fc: COLOR.gold, bold: true });
   g.add(['標記', ''].concat(m.labels, ['', '']), { fc: COLOR.soft, italic: true, nf: '@' });
   g.add(['每月合計', ''].concat(m.months.map(blank0_), [Math.round(m.total), '']), { bold: true, bg: COLOR.group });
-  const bucketRow = (label, key, budget, perMonth, ink) => {
+  const bucketRow = (label, key, budget, byMonth, ink) => {   // byMonth：每個月各自的預算（年度項目沒有）
     const tot = m.buckets[key].reduce((s, v) => s + v, 0);
-    const rem = perMonth ? budget * m.elapsed - tot : budget - tot;
+    const rem = byMonth ? byMonth.reduce((s, v, i) => s + (done(i) ? v : 0), 0) - tot : budget - tot;
     const fcAt = {}; fcAt[0] = ink; fcAt[W - 1] = remFc(rem);
-    if (perMonth) m.buckets[key].forEach((v, i) => { if (v > budget && done(i)) fcAt[i + 2] = COLOR.over; });
+    if (byMonth) m.buckets[key].forEach((v, i) => { if (v > byMonth[i] && done(i)) fcAt[i + 2] = COLOR.over; });
     g.add([label, budget].concat(m.buckets[key].map(blank0_), [Math.round(tot), Math.round(rem)]), { fcAt, nfAt: { 15: NF_REM } });
   };
-  bucketRow('　固定（每月）', 'fixed', m.fixedMonthly, true, COLOR.fixedInk);
-  bucketRow('　彈性（每月額度）', 'flex', m.flexMonthly, true, COLOR.flexInk);
-  bucketRow('　年度（一整年）', 'annual', m.annualBudget, false, COLOR.annualInk);
+  bucketRow('　固定（每月）', 'fixed', m.fixedMonthly, m.fixedByMonth, COLOR.fixedInk);
+  bucketRow('　彈性（每月額度）', 'flex', m.flexMonthly, m.months.map(() => m.flexMonthly), COLOR.flexInk);
+  bucketRow('　年度（一整年）', 'annual', m.annualBudget, null, COLOR.annualInk);
 
   m.sections.forEach((sec) => {
     g.add([]);

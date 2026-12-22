@@ -41,7 +41,7 @@ const Stat = ({ label, children, tone = 'text-slate-900' }) => (
 const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, onOpenBudget, onEdit }) => {
   const [dayMode, setDayMode] = useState(0); // 0 今天、1 昨天
   const isFixed = useMemo(() => makeFixedMatcher(settings), [settings]);
-  const plan = useMemo(() => budgetPlan(settings, flexMonthly), [settings, flexMonthly]);
+  const plan = useMemo(() => budgetPlan(settings, flexMonthly, { year: selectedDate.getFullYear(), month: selectedDate.getMonth() }), [settings, flexMonthly, selectedDate]);
 
   const year = selectedDate.getFullYear();
   const monthIdx = selectedDate.getMonth();
@@ -93,7 +93,7 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
   const ytd = months.reduce((a, m) => ({ fixed: a.fixed + m.fixed, flex: a.flex + m.flex, annual: a.annual + m.annual }), { fixed: 0, flex: 0, annual: 0 });
   const ytdTotal = ytd.fixed + ytd.flex + ytd.annual;
   const bucketRows = [
-    { key: 'fixed', label: '固定', used: ytd.fixed, budget: plan.fixed * 12, tone: 'indigo' },
+    { key: 'fixed', label: '固定', used: ytd.fixed, budget: plan.fixedYear, tone: 'indigo' },
     { key: 'flex', label: '彈性', used: ytd.flex, budget: plan.flex * 12, tone: 'emerald' },
     { key: 'annual', label: '年度', used: ytd.annual, budget: plan.annual, tone: 'amber' },
   ];

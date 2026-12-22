@@ -33,7 +33,7 @@ import doeUrl from '../assets/art/deer/doe-stand.png'
 import doeDownUrl from '../assets/art/deer/doe-headdown.png'
 import doeGrazeUrl from '../assets/art/deer/doe-graze.png'
 
-import { FRAMES, WHOLE, BUBBLE_OF } from './pixelFrames'
+import { FRAMES, WHOLE } from './pixelFrames'
 
 const BUBBLES = import.meta.glob('../assets/art/icons/bubble-*.png', { eager: true, import: 'default' })
 
@@ -519,7 +519,7 @@ function makeStage (canvas) {
     })
     heads.forEach(([a, y0, x0, s]) => {
       if (!a.emote || a.emote.t < 0) return
-      const b = ART[`bubble-${a.emote.kind}`] || ART[`bubble-${BUBBLE_OF[a.emote.kind] || '03'}`]; if (!b) return
+      const b = ART[`bubble-${a.emote.kind}`]; if (!b) return
       const pop = a.emote.t < 0.1 ? 1 : 0
       // 對話框左下的尖角指向頭；貓要指向臉那一側
       const hx = a.isCat ? (a.pose === 'sleep' ? x0 + (a.dir > 0 ? s.w - 8 : 4) : A(a.x) + a.dir * 5) : A(a.x)
