@@ -200,11 +200,11 @@ const QuickAddSheet = ({ transactions, settings, initialDate, editing = null, is
 
       {/* ── 備註＋分類 */}
       <div className="px-4 mt-2.5">
-        <div className="field field-row !pr-[7px]">
+        <div className="field field-row !pr-[5px]">
           <input ref={noteRef} value={note} onChange={(e) => { setNote(e.target.value); if (!editing) setManualCat(null); }}
             placeholder="買了什麼？" className="font-medium" enterKeyHint="done"
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-          <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking} className={`chip shrink-0 ${cat ? '' : 'empty'}`}>
+          <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking} className={`chip chip-lg shrink-0 ${cat ? '' : 'empty'}`}>
             {cat && <CategoryIcon category={cat.category} group={cat.group} type={cat.type} note={note} size="sm" />}
             <span className="max-w-[7rem] truncate leading-normal">{cat ? cat.category : '自動分類'}{cat && !manualCat && auto?.kind === 'kw' ? '？' : ''}</span>
             <UiIcon name="chevD" tight className={`opacity-60 ${picking ? 'rotate-180' : ''}`} />
@@ -214,10 +214,10 @@ const QuickAddSheet = ({ transactions, settings, initialDate, editing = null, is
 
       {/* ── AI 建議（Gemini）：點一下才採用 */}
       {!picking && aiNow && (
-        <div className="px-4 mt-2.5 min-h-[34px] flex items-center text-[14px] font-medium text-slate-500">
+        <div className="px-4 mt-2.5 min-h-10 flex items-center text-[14px] font-medium text-slate-500">
           {aiNow.loading ? 'AI 想想看…'
             : aiNow.cat ? (
-              <button type="button" onClick={() => { setManualCat(aiNow.cat); haptic(8); }} className="chip chip-sm">
+              <button type="button" onClick={() => { setManualCat(aiNow.cat); haptic(8); }} className="chip chip-lg">
                 <CategoryIcon category={aiNow.cat.category} group={aiNow.cat.group} type={aiNow.cat.type} size="sm" />
                 AI 建議：{aiNow.cat.category}<span className="font-medium text-slate-500">點一下採用</span>
               </button>
