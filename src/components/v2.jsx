@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import { getTodayString, toLocalISOString } from '../lib/utils';
 import { artIcon } from '../lib/artIcons';
 import { PEOPLE, short } from '../lib/format';
-import { Money, Segmented, SheetShell, StackTube } from './glass';
+import { Money, Segmented, SheetShell, StackTube, useWidth } from './glass';
 import { PixelFace } from './pixelScene';
 import { Sprite } from './Sprite';
-import { AnyIcon, UiIcon } from './UiIcon';
+import { UiIcon } from './UiIcon';
 
 // ─── 各頁共用元件 ───────────────────────────────────────────────────────────
 // 每頁的節奏：主卡（最重要的數字）→ 區段標題＋卡片 → 區段標題＋清單卡…，區段與區段之間 24（space-y-6）。
@@ -67,7 +67,7 @@ export const Hero = ({ label, value, amount, digits = 0, prefix = '$', sub, acti
 // 主卡右上角的主要動作（＋記收入、結算、＋買入…）
 export const HeroButton = ({ icon, label, onClick }) => (
   <button type="button" onClick={onClick} className="btn btn-ink h-9 shrink-0 px-3.5 text-[14px]">
-    {icon && <AnyIcon icon={icon} className="w-3.5 h-3.5" strokeWidth={2.6} />}{label}
+    {icon && <UiIcon name={icon} tight />}{label}
   </button>
 );
 
@@ -106,6 +106,21 @@ export const YearSwitch = ({ year, onChange, suffix = '', max = new Date().getFu
 // 清單卡：放 Row。foot 是最下面的一句說明（用細線隔開）
 export const Divided = ({ children, foot, className = '' }) => (
   <div className={`glass-card list ${className}`}>{children}{foot && <div className="card-foot">{foot}</div>}</div>
+);
+
+// 清單卡的第一列：這一組是哪個月、哪一年＋小字＋右邊的合計，和明細每一天的標題同一個樣子。
+// 給 onClick 就可以收合（open＝現在是展開的），小字後面多一個箭頭
+export const GroupHead = ({ title, sub, right, onClick, open = true }) => createElement(
+  onClick ? 'button' : 'div',
+  { ...(onClick ? { type: 'button', onClick, 'aria-expanded': open } : {}), className: `w-full flex items-center justify-between gap-3 px-4 text-left ${onClick ? 'h-11' : 'pt-2 pb-2.5'}` },
+  <>
+    <span className="min-w-0 flex items-center gap-2 text-[13px] leading-tight font-medium text-slate-500">
+      <span className="min-w-0 truncate font-num text-[16px] leading-tight font-bold text-slate-900">{title}</span>
+      {sub && <span className="shrink-0">{sub}</span>}
+      {onClick && <span className="shrink-0 grid place-items-center w-[18px]"><UiIcon name={open ? 'chevD' : 'chevR'} tight /></span>}
+    </span>
+    <span className="shrink-0 font-num text-[14px] leading-tight font-semibold tabular-nums text-slate-500">{right}</span>
+  </>,
 );
 
 // 清單裡的一列。left 放 IconDot／CategoryIcon／PersonDot／Brush，沒有就靠左對齊；右邊兩行：金額在上、變化在下。
@@ -167,13 +182,13 @@ export const PersonTile = ({ owner, onClick }) => {
 };
 
 // 圖示座（清單列最前面）：40 的方圓座。art 給彩色小圖的名稱（assets/art/icons/ 的檔名，例如 "ico-bank"），
-// 還沒有那張圖就用 icon（圖示名稱或 Lucide 元件）。資產與阿奇的頁面底色用預設的墨；
+// 沒給 art 就用 icon（圖示名稱）。資產與阿奇的頁面底色用預設的墨；
 // round 是圓的，給存入／提領那種進出的列（進 tone="emerald" icon="deposit"、出 tone="red" icon="withdraw"）
 export const IconDot = ({ icon = 'dot', art, tone = 'slate', round = false }) => {
   const pic = art && artIcon(art);
   return (
     <span className={`orb-icon orb-${tone} ${round ? 'round' : ''}`} aria-hidden="true">
-      {pic ? <img src={pic} alt="" draggable="false" className="cat-art" /> : <AnyIcon icon={icon} className="w-5 h-5" strokeWidth={1.75} />}
+      {pic ? <img src={pic} alt="" draggable="false" className="cat-art" /> : <UiIcon name={icon} tight />}
     </span>
   );
 };
@@ -228,9 +243,9 @@ export const TextInput = ({ value, onChange, className = '', ...props }) => (
   <input value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...props} className={`field ${className}`} />
 );
 
-// 日期輸入（原生選擇器）
-export const DateInput = ({ value, onChange }) => (
-  <input type="date" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className="field !w-auto tabular-nums font-num font-semibold" />
+// 日期輸入（原生選擇器）。平常跟日期一樣寬；放在並排的格子裡時給 wide，填滿那一格（電腦的瀏覽器多一個月曆小圖，留白收窄才放得下）
+export const DateInput = ({ value, onChange, wide = false }) => (
+  <input type="date" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className={`field ${wide ? '!pr-2 [&::-webkit-calendar-picker-indicator]:!ml-0' : '!w-auto'} tabular-nums font-num font-semibold`} />
 );
 
 export const SmallInput = ({ label, suffix, ...props }) => (
@@ -271,7 +286,7 @@ export const DatePick = ({ value, onChange }) => {
 };
 
 // ─── 抽屜 ────────────────────────────────────────────────────────────────
-// 把手＋標題列＋可捲內容＋固定在底部的按鈕（左：玻璃朱字的刪除，右：漆的儲存）；鍵盤出現時整張往上推。
+// 把手＋標題列＋可捲內容＋固定在底部的按鈕（左：玻璃朱字的刪除，右：漆的儲存；只有刪除時整條寬）；鍵盤出現時整張往上推。
 // 用 portal 掛到 body，z-[55]：比頁首、導覽高，但比確認刪除的對話框低。
 export const Sheet = ({ title, onClose, children, onSubmit, submitLabel = '儲存', submitDisabled = false, onDelete, deleteLabel = '刪除' }) => createPortal(
   <SheetShell onClose={onClose}>
@@ -283,7 +298,7 @@ export const Sheet = ({ title, onClose, children, onSubmit, submitLabel = '儲�
     {(onSubmit || onDelete) && (
       <div className="px-4 pb-5 flex gap-2.5">
         {onDelete && (
-          <button type="button" onClick={onDelete} className="btn btn-danger h-14 min-w-24 px-4 text-[15px]">{deleteLabel}</button>
+          <button type="button" onClick={onDelete} className={`btn btn-danger h-14 px-4 text-[15px] ${onSubmit ? 'min-w-24' : 'flex-1'}`}>{deleteLabel}</button>
         )}
         {onSubmit && (
           <button type="button" onClick={onSubmit} disabled={submitDisabled} className="btn btn-ink flex-1 h-14 text-[17px] min-w-0"><span className="truncate">{submitLabel}</span></button>
@@ -323,8 +338,9 @@ const smoothPath = (pts) => {
 // color：淨值 '#2B2622'（家裡的總數，像一筆墨線）、佳欣儲蓄 '#BA7A7E'、阿奇體重 '#B78C3A'、房貸月付 '#6C7EA0'
 export const LineChart = ({ points, height = 132, color = '#2B2622', formatY = short, highlightLast = true, baseline = null }) => {
   const uid = useId().replace(/:/g, '');
+  const [box, W] = useWidth();
   if (!points || points.length < 2) return <div className="text-[14px] font-medium text-slate-500 text-center py-9">累積兩筆以上紀錄後顯示趨勢</div>;
-  const W = 320; const H = height; const padT = 20; const padB = 20;
+  const H = height; const padT = 20; const padB = 20;
   const ys = points.map((p) => p.y);
   const lo = Math.min(...ys, baseline ?? Infinity); const hi = Math.max(...ys, baseline ?? -Infinity);
   const range = hi - lo || 1;
@@ -337,22 +353,26 @@ export const LineChart = ({ points, height = 132, color = '#2B2622', formatY = s
   const [lx, ly] = xy[xy.length - 1];
   const text = { fontSize: 11, fontWeight: 600, fill: 'var(--color-slate-500)' };
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" style={{ height }} role="img">
-      <defs>
-        <linearGradient id={`a${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.14" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient>
-      </defs>
-      {[0, 0.5, 1].map((f) => <line key={f} x1="0" x2={W} y1={padT + f * (H - padT - padB)} y2={padT + f * (H - padT - padB)} className="chart-grid" strokeWidth="0.5" />)}
-      {baseline !== null && <line x1="0" x2={W} y1={Y(baseline)} y2={Y(baseline)} stroke="rgba(58,46,38,.52)" strokeDasharray="4 2" strokeWidth="1" />}
-      <path d={area} fill={`url(#a${uid})`} className="fade-up" style={{ animationDelay: '0.35s', animationDuration: '0.9s' }} />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards' }} />
-      {highlightLast && (
-        <g className="pop" style={{ animationDelay: '1.05s', transformOrigin: `${lx}px ${ly}px` }}>
-          <circle cx={lx} cy={ly} r="5.5" fill={color} /><circle cx={lx} cy={ly} r="3.5" fill="var(--card)" />
-        </g>
+    <div ref={box} style={{ height }}>
+      {W > 0 && (
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block overflow-visible" role="img" aria-label={`走勢圖，${points[0].x} 到 ${last.x}`}>
+          <defs>
+            <linearGradient id={`a${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.14" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient>
+          </defs>
+          {[0, 0.5, 1].map((f) => <line key={f} x1="0" x2={W} y1={padT + f * (H - padT - padB)} y2={padT + f * (H - padT - padB)} className="chart-grid" strokeWidth="0.5" />)}
+          {baseline !== null && <line x1="0" x2={W} y1={Y(baseline)} y2={Y(baseline)} stroke="rgba(58,46,38,.52)" strokeDasharray="4 2" strokeWidth="1" />}
+          <path d={area} fill={`url(#a${uid})`} className="fade-up" style={{ animationDelay: '0.35s', animationDuration: '0.9s' }} />
+          <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards' }} />
+          {highlightLast && (
+            <g className="pop" style={{ animationDelay: '1.05s', transformOrigin: `${lx}px ${ly}px` }}>
+              <circle cx={lx} cy={ly} r="5.5" fill={color} /><circle cx={lx} cy={ly} r="3.5" fill="var(--card)" />
+            </g>
+          )}
+          <text x="6" y={H - 4} {...text}>{points[0].x}</text>
+          <text x={W - 6} y={H - 4} {...text} textAnchor="end">{last.x}</text>
+          <text x="6" y="12" {...text}>最高 {formatY(hi)}</text>
+        </svg>
       )}
-      <text x="6" y={H - 4} {...text}>{points[0].x}</text>
-      <text x={W - 6} y={H - 4} {...text} textAnchor="end">{last.x}</text>
-      <text x="6" y="12" {...text}>最高 {formatY(hi)}</text>
-    </svg>
+    </div>
   );
 };

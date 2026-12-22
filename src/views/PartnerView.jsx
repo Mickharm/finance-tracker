@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Plus, Minus, ChevronDown } from 'lucide-react';
 import { ViewLoader } from '../components/ui';
+import { UiIcon } from '../components/UiIcon';
 import { getTodayString } from '../lib/utils';
 import { fmt, fmtSigned } from '../lib/format';
 import {
-  Hero, Section, Row, Divided, Empty, IconDot, Seg, MoneyInput, Field, DatePick, TextInput, Sheet, LineChart,
+  Card, DatePick, Divided, Empty, Field, GroupHead, Hero, IconDot, LineChart, MoneyInput, Pill, Row, Section, Seg, Sheet, TextInput,
 } from '../components/v2';
 
 const sum = (list) => list.reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -21,18 +21,20 @@ const PartnerSheet = ({ initial, all, onSave, onDelete, onClose }) => {
     <Sheet title={f.id ? '編輯紀錄' : f.type === 'expense' ? '從儲蓄提領' : '存進儲蓄'} onClose={onClose} submitDisabled={!(Number(f.amount) > 0)}
       onSubmit={() => onSave({ type: f.type, amount: Number(f.amount), date: f.date, note: f.note || '' }, f.id)}
       onDelete={f.id ? () => onDelete(f.id) : undefined}>
-      <Seg size="lg" options={[['saving', '存入'], ['expense', '提領／支出']]} value={f.type} onChange={(type) => set({ type })} />
-      <MoneyInput value={f.amount} onChange={(amount) => set({ amount })} autoFocus={!f.id} />
-      <div className="flex flex-wrap gap-2 justify-end -mt-1.5">
-        {last && <button type="button" onClick={() => set({ amount: Number(last.amount) })} className="chip chip-sm on-emerald tabular-nums">同上次 {fmt(last.amount)}</button>}
-        {QUICK.map((v) => <button key={v} type="button" onClick={() => set({ amount: v })} className="chip chip-sm font-num tabular-nums">{fmt(v)}</button>)}
+      <Seg options={[['saving', '存入'], ['expense', '提領／支出']]} value={f.type} onChange={(type) => set({ type })} />
+      <div>
+        <MoneyInput value={f.amount} onChange={(amount) => set({ amount })} autoFocus={!f.id} />
+        <div className="grid grid-cols-4 gap-2 mt-2.5">
+          {QUICK.map((v) => <button key={v} type="button" onClick={() => set({ amount: v })} className="chip chip-sm px-0 font-num tabular-nums">{fmt(v)}</button>)}
+        </div>
+        {last && <div className="flex justify-end mt-2"><button type="button" onClick={() => set({ amount: Number(last.amount) })} className="chip chip-sm tabular-nums">同上次 {fmt(last.amount)}</button></div>}
       </div>
       <Field label="日期"><DatePick value={f.date} onChange={(date) => set({ date })} /></Field>
       <Field label="用途／備註">
         <TextInput value={f.note} onChange={(note) => set({ note })} placeholder={f.type === 'expense' ? '拿去做什麼？' : '例如：每月固定存'} />
         {notes.length > 0 && (
           <div className="flex flex-wrap gap-2 mt-2.5">
-            {notes.map((n) => <button key={n} type="button" onClick={() => set({ note: n })} className="chip chip-sm">{n}</button>)}
+            {notes.map((n) => <button key={n} type="button" onClick={() => set({ note: n })} aria-pressed={f.note === n} className="chip chip-sm max-w-full"><span className="truncate leading-normal">{n}</span></button>)}
           </div>
         )}
       </Field>
@@ -40,7 +42,7 @@ const PartnerSheet = ({ initial, all, onSave, onDelete, onClose }) => {
   );
 };
 
-// 3.0 佳欣儲蓄：餘額 → 存入／提領兩顆大按鈕 → 餘額走勢 → 依年份的紀錄
+// 佳欣儲蓄：餘額 → 存入／提領兩顆大按鈕 → 餘額走勢 → 依年份的紀錄
 const PartnerView = ({ partnerTransactions, loading = false, onSave, onRemove }) => {
   const [sheet, setSheet] = useState(null);
   const sorted = useMemo(() => [...partnerTransactions].sort((a, b) => (a.date < b.date ? 1 : -1)), [partnerTransactions]);
@@ -74,7 +76,9 @@ const PartnerView = ({ partnerTransactions, loading = false, onSave, onRemove })
     for (const t of sorted) { const y = t.date.slice(0, 4); if (!map.has(y)) map.set(y, []); map.get(y).push(t); }
     return [...map.entries()];
   }, [sorted]);
-  const [openYears, setOpenYears] = useState(() => new Set([String(year)]));
+  // 平常只展開最近的那一年，其他年份收著；這裡記的是「點過、和平常相反」的年份
+  const [flipped, setFlipped] = useState(() => new Set());
+  const toggleYear = (y) => setFlipped((s) => { const n = new Set(s); if (n.has(y)) n.delete(y); else n.add(y); return n; });
 
   const openNew = (type) => setSheet({ id: null, type, amount: '', date: getTodayString(), note: '' });
   const save = (data, id) => { onSave('partner_savings', data, id, id ? '已更新' : data.type === 'expense' ? '已記下提領' : '已存入'); setSheet(null); };
@@ -83,44 +87,38 @@ const PartnerView = ({ partnerTransactions, loading = false, onSave, onRemove })
   return (
     <div className="space-y-6 stagger">
       <Hero label="佳欣儲蓄餘額" amount={balance} id="partner-balance" tone={balance < 0 ? 'text-red-700' : ''} tint="tint-rose"
-        sub={<>{year} 年存入 <b className="font-num text-emerald-700 tabular-nums">{fmt(yIn)}</b>・提領 <b className="font-num text-red-700 tabular-nums">{fmt(yOut)}</b></>}>
+        sub={<>{year} 年存入 <b className="font-num text-emerald-700">{fmt(yIn)}</b>・提領 <b className={`font-num ${yOut > 0 ? 'text-red-700' : ''}`}>{fmt(yOut)}</b></>}>
         <div className="grid grid-cols-2 gap-2.5">
-          <button type="button" onClick={() => openNew('saving')} className="btn btn-ink h-[50px] text-[15px]"><Plus className="w-4 h-4" strokeWidth={2.8} />存入</button>
-          <button type="button" onClick={() => openNew('expense')} className="btn btn-glass h-[50px] text-[15px]"><Minus className="w-4 h-4" strokeWidth={2.8} />提領</button>
+          <button type="button" onClick={() => openNew('saving')} className="btn btn-ink h-[52px] text-[16px]"><UiIcon name="plus" tight />存入</button>
+          <button type="button" onClick={() => openNew('expense')} className="btn btn-glass h-[52px] text-[16px]"><UiIcon name="minus" tight />提領</button>
         </div>
       </Hero>
 
-      <Section title="餘額走勢">
-        <div className="glass-card px-4 pt-4 pb-2.5">
-          <LineChart points={trend} color="#D58A90" color2="#EAC0C2" />
-        </div>
-      </Section>
+      {trend.length > 0 && (
+        <Section title="餘額走勢">
+          <Card leaf className="px-4 pt-4 pb-2.5"><LineChart points={trend} color="#BA7A7E" /></Card>
+        </Section>
+      )}
 
-      <Section title="紀錄" extra={<span className="text-[13px] font-semibold text-slate-400">{partnerTransactions.length} 筆</span>}>
+      <Section title="紀錄" extra={partnerTransactions.length > 0 && <Pill>{partnerTransactions.length} 筆</Pill>}>
         {byYear.length === 0 ? <Empty>還沒有紀錄，從上面的「存入」開始</Empty> : (
           <div className="space-y-4">
-            {byYear.map(([y, list]) => {
-              const open = openYears.has(y);
+            {byYear.map(([y, list], i) => {
+              const open = (i === 0) !== flipped.has(y);
               const net = list.reduce((s, t) => s + signed(t), 0);
               return (
-                <div key={y}>
-                  <button type="button" onClick={() => setOpenYears((s) => { const n = new Set(s); if (n.has(y)) n.delete(y); else n.add(y); return n; })}
-                    className="press w-full flex justify-between items-center px-2 mb-1.5 text-[13px] font-bold text-slate-500">
-                    <span className="flex items-center gap-1">{y} 年・{list.length} 筆<ChevronDown className={`w-4 h-4 transition-transform duration-300 ${open ? '' : '-rotate-90'}`} strokeWidth={2.4} /></span>
-                    <span className={`font-num tabular-nums ${net >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{fmtSigned(net)}</span>
-                  </button>
-                  {open && (
-                    <Divided className="fade-up">
-                      {list.map((t) => (
-                        <Row key={t.id}
-                          left={<IconDot icon={t.type === 'expense' ? ArrowUpRight : ArrowDownLeft} tone={t.type === 'expense' ? 'red' : 'emerald'} />}
-                          title={t.note || (t.type === 'expense' ? '提領' : '存入')} sub={t.date.replace(/-/g, '/')}
-                          right={<span className={t.type === 'expense' ? 'text-red-700' : 'text-emerald-700'}>{t.type === 'expense' ? '−' : '+'}{fmt(t.amount)}</span>}
-                          onClick={() => setSheet({ ...t, amount: Number(t.amount) })} />
-                      ))}
-                    </Divided>
-                  )}
-                </div>
+                <Divided key={y}>
+                  <GroupHead title={`${y} 年`} sub={`${list.length} 筆`} right={<span className={net >= 0 ? 'text-emerald-700' : 'text-red-700'}>{fmtSigned(net)}</span>} open={open} onClick={() => toggleYear(y)} />
+                  {open && list.map((t) => {
+                    const out = t.type === 'expense';
+                    return (
+                      <Row key={t.id} left={<IconDot round icon={out ? 'withdraw' : 'deposit'} tone={out ? 'red' : 'emerald'} />}
+                        title={t.note || (out ? '提領' : '存入')} sub={t.date.replace(/-/g, '/')}
+                        right={<span className={out ? 'text-red-700' : 'text-emerald-700'}>{out ? '−' : '+'}{fmt(t.amount)}</span>}
+                        onClick={() => setSheet({ ...t, amount: Number(t.amount) })} />
+                    );
+                  })}
+                </Divided>
               );
             })}
           </div>

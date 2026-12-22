@@ -172,7 +172,7 @@ const HomeV2 = ({ transactions, settings, flexMonthly, selectedDate, onOpenDay, 
                   {mine.length === 0 && <div className="pt-3 pb-1.5 text-[13px] leading-tight font-medium text-center text-slate-500" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>還沒有紀錄</div>}
                   {mine.slice(0, 4).map((t) => (
                     <button key={t.id} type="button" onClick={() => onEdit && onEdit(t)} className="press w-full flex items-center gap-1 h-10 text-[14px] leading-tight font-semibold" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
-                      {isNoSpend(t) ? <span className="cat-line text-slate-500"><UiIcon name="minus" tight /></span> : <CategoryIcon category={t.category} group={t.group} type={t.type} note={t.note} size="sm" />}
+                      {isNoSpend(t) ? <span className="shrink-0 grid place-items-center w-[33px] h-[33px] text-slate-500"><UiIcon name="minus" tight /></span> : <CategoryIcon category={t.category} group={t.group} type={t.type} note={t.note} size="sm" />}
                       <span className={`truncate flex-1 min-w-0 text-left ${isNoSpend(t) ? 'text-slate-500' : 'text-slate-900'}`}>{t.note || t.category}</span>
                       <span className="font-num tabular-nums text-slate-900 shrink-0">{fmt(Number(t.amount) || 0)}</span>
                     </button>

@@ -1,4 +1,3 @@
-import { createElement } from 'react';
 import { UI } from '../lib/uiGlyphs';
 
 const PX = 1.5; // 一格像素 = 1.5pt，全 App 都一樣，圖示不縮放（想小一點就換格數少的圖，不是調大小）
@@ -18,11 +17,3 @@ export const UiIcon = ({ name, tight = false, className = '', style }) => {
     </svg>
   );
 };
-
-// 共用元件（HeroButton、IconDot、Segmented…）收到的 icon 可能是圖示名稱（字串），
-// 也可能是 Lucide 的元件；交給它就會畫對的那一種。lucide 的大小與線寬照舊用 className、strokeWidth 給
-export const AnyIcon = ({ icon, tight = true, className = '', strokeWidth }) => (
-  typeof icon === 'string'
-    ? <UiIcon name={icon} tight={tight} />
-    : createElement(icon, { className, strokeWidth, 'aria-hidden': true })
-);

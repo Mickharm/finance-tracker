@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Search, X, ChevronDown } from 'lucide-react';
-import { YearSwitch, PersonDot, Dot, Empty } from '../components/v2';
-import { Money, StackTube, Tube } from '../components/glass';
-import { makeFixedMatcher, budgetPlan, yearByMonth, bucketOf } from '../lib/budget';
-import { isNoSpend } from '../lib/meals';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import CategoryIcon from '../components/CategoryIcon';
+import { UiIcon } from '../components/UiIcon';
+import { Money, StackTube, Tube } from '../components/glass';
+import { Card, Divided, Dot, Empty, PersonDot, Pill, Section, YearSwitch } from '../components/v2';
+import { makeFixedMatcher, budgetPlan, yearByMonth, bucketOf } from '../lib/budget';
+import { PEOPLE } from '../lib/format';
+import { TxRow } from './LedgerView';
 
 const fmt = (n) => `$${Math.round(n).toLocaleString()}`;
 const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
@@ -19,7 +20,6 @@ const BUCKETS = [
   { key: 'annual', label: '年度', tone: 'amber' },
 ];
 const TONE_OF = { fixed: 'indigo', flex: 'emerald', annual: 'amber' };
-const BUCKET_TEXT = { fixed: ['固定', 'text-indigo-700'], flex: ['彈性', 'text-emerald-700'], annual: ['年度', 'text-amber-700'] };
 const PAGE = 40; // 搜尋結果一次顯示幾筆
 
 // 把命中的字包成 <mark>，一眼看出是哪裡對上的
@@ -41,14 +41,22 @@ const highlight = (text, query) => {
   return parts;
 };
 
-const Stat = ({ label, children }) => (
-  <div className="min-w-0">
-    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">{label}</div>
-    <div className="font-num text-[17px] font-bold tabular-nums text-slate-800 mt-0.5 truncate">{children}</div>
-  </div>
-);
+// 三格並排的數字：（圓點）小標＋18 的數字；只要有一格太長，三格一起縮小。預算設定也用
+export const Stats = ({ items }) => {
+  const long = items.some((i) => i.value.length > 9);
+  return (
+    <div className="grid grid-cols-3 gap-2 mt-4">
+      {items.map((i) => (
+        <div key={i.label} className="min-w-0">
+          <div className="flex items-center gap-1.5 text-[12px] leading-tight font-semibold text-slate-500">{i.tone && <Dot tone={i.tone} />}{i.label}</div>
+          <div className={`mt-1 font-num leading-tight font-bold tabular-nums whitespace-nowrap ${long ? 'text-[clamp(13px,4vw,15px)]' : 'text-[clamp(15px,4.8vw,18px)]'}`}>{i.value}</div>
+        </div>
+      ))}
+    </div>
+  );
+};
 
-// 3.0 分析（支出）：每月三色長條（點月份篩選）、兩人比例、分類排行。
+// 分析（支出）：每月三色長條（點月份篩選）、兩人比例、分類排行。
 // 最上面可以搜尋：打字（名稱、分類、金額）或點一個分類，整頁的圖表都只算符合的紀錄，最下面列出每一筆。
 const BucketAnalysis = ({ transactions, settings, flexMonthly, onRequestHistory, onEdit }) => {
   const [year, setYear] = useState(new Date().getFullYear());
@@ -144,162 +152,150 @@ const BucketAnalysis = ({ transactions, settings, flexMonthly, onRequestHistory,
   const pickMonth = (i) => { setSelMonth(selMonth === i ? null : i); setShown(PAGE); };
   const clearSearch = () => { setQuery(''); setCat(null); setShown(PAGE); };
 
+  // 選了分類（可能是從下面的排行點的）：回到上面，選中的那顆籤捲到看得見的地方
+  const chipsRef = useRef(null);
+  useEffect(() => {
+    if (cat) chipsRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center', inline: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [cat]);
+
   return (
-    <div className="space-y-4 stagger">
+    <div className="space-y-6 stagger">
       {/* ── 搜尋：打字，或點一個分類 */}
       <div>
         <div className="relative">
-          <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={2.2} />
-          <input value={query} onChange={(e) => changeQuery(e.target.value)} placeholder={`搜尋 ${year} 年支出：名稱、分類或金額`} enterKeyHint="search"
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-            className="field !pl-11 !pr-10 !rounded-[20px] !py-3.5" aria-label="搜尋支出" />
-          {query && <button type="button" onClick={() => changeQuery('')} className="icon-btn !w-7 !h-7 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" aria-label="清除文字"><X className="w-4 h-4" strokeWidth={2.4} /></button>}
+          <UiIcon name="search" tight className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500" />
+          <input value={query} onChange={(e) => changeQuery(e.target.value)} placeholder={`搜尋 ${year} 年：名稱、分類、金額`} enterKeyHint="search"
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} className="field !pl-11 !pr-11 text-ellipsis" aria-label="搜尋支出" />
+          {query && <button type="button" onClick={() => changeQuery('')} className="icon-btn absolute right-1.5 top-[7px]" aria-label="清除文字"><UiIcon name="close" tight /></button>}
         </div>
         {catList.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 pt-3 pb-3 -mb-3" role="group" aria-label="依分類篩選">
-            <button type="button" onClick={() => pickCat(cat)} aria-pressed={!catObj} className="chip chip-sm shrink-0">全部分類</button>
+          <div ref={chipsRef} className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 pt-3 pb-3 -mb-3" role="group" aria-label="依分類篩選">
+            <button type="button" onClick={() => pickCat(cat)} aria-pressed={!catObj} className="chip chip-lg shrink-0">全部分類</button>
             {catList.map((c) => (
-              <button key={c.key} type="button" onClick={() => pickCat(c.key)} aria-pressed={cat === c.key} className="chip chip-sm !p-1 !pr-2.5 shrink-0">
-                <CategoryIcon category={c.category} group={c.group} type={c.type} size="xs" />{c.category}
+              <button key={c.key} type="button" onClick={() => pickCat(c.key)} aria-pressed={cat === c.key} className="chip chip-lg shrink-0">
+                <CategoryIcon category={c.category} group={c.group} type={c.type} size="sm" />{c.category}
               </button>
             ))}
           </div>
         )}
       </div>
 
-      <section className="glass-card p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="eyebrow flex items-center"><YearSwitch year={year} onChange={(ny) => go(ny - year)} suffix={`${selMonth === null ? ' 年' : ` 年 ${selMonth + 1} 月`}${searching ? '・搜尋結果' : '支出'}`} /></div>
-            {searching && (
-              <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                {trimmed && <span className="tag tag-amber !text-[11px]">「{trimmed}」</span>}
-                {catObj && <span className="tag tag-slate !text-[11px]">{catObj.category}</span>}
-              </div>
-            )}
-            <div className="mt-1.5"><Money value={scopeTotal} animate id="analysis-total" className="text-[42px] leading-[1.05] money-ink" /></div>
-            {searching && <div className="text-[13px] text-slate-500 mt-2">佔{selMonth === null ? '全年' : '當月'}支出 <b className="font-num text-slate-700">{share.toFixed(1)}%</b></div>}
-          </div>
+      {/* ── 這一年（或點選的那個月）：右上角沒有按鈕時才放楓葉 */}
+      <Card leaf={!searching && selMonth === null}>
+        <div className="flex items-center justify-between gap-2 min-h-9 -mt-1">
+          <div className="eyebrow min-w-0"><YearSwitch year={year} onChange={(ny) => go(ny - year)} suffix={`${selMonth === null ? ' 年' : ` 年 ${selMonth + 1} 月`}${trimmed ? '・搜尋結果' : '支出'}`} /></div>
           {searching
-            ? <button type="button" onClick={clearSearch} className="chip chip-sm shrink-0 mt-1"><X className="w-3.5 h-3.5" strokeWidth={2.6} />清除</button>
-            : selMonth !== null && <button type="button" onClick={() => pickMonth(selMonth)} className="chip chip-sm shrink-0 mt-1">看全年</button>}
+            ? <button type="button" onClick={clearSearch} className="btn btn-glass h-9 shrink-0 px-3.5 text-[14px]"><UiIcon name="close" tight />清除</button>
+            : selMonth !== null && <button type="button" onClick={() => pickMonth(selMonth)} className="btn btn-glass h-9 shrink-0 px-3.5 text-[14px]">看全年</button>}
         </div>
-        <div className="grid grid-cols-3 gap-2 mt-4">
-          {searching ? (
-            <>
-              <Stat label="筆數">{scopeTx.length.toLocaleString()}</Stat>
-              <Stat label="平均每筆">{fmt(scopeTx.length ? scopeTotal / scopeTx.length : 0)}</Stat>
-              <Stat label="最高一筆">{fmt(biggest)}</Stat>
-            </>
-          ) : BUCKETS.map((b) => <Stat key={b.key} label={<><Dot tone={b.tone} className="!w-2 !h-2" />{b.label}</>}>{fmt(scope[b.key])}</Stat>)}
-        </div>
-
-        <div className="relative h-44 mt-5">
-          {!searching && <div className="absolute left-0 right-0 z-10 border-t-[1.5px] border-dashed border-slate-600/55 pointer-events-none" style={{ bottom: `${flexLine}%` }} />}
-          <div className="absolute inset-0 grid grid-cols-12 gap-[5px] items-end">
-            {months.map((m, i) => {
-              const total = m.fixed + m.flex + m.annual;
-              const on = selMonth === null || selMonth === i;
-              return (
-                <button key={i} type="button" onClick={() => pickMonth(i)} className={`relative h-full flex items-end transition-opacity duration-300 ${on ? '' : 'opacity-30'}`} aria-label={`${i + 1} 月 ${fmt(total)}`} aria-pressed={selMonth === i}>
-                  <span className="grow-y w-full flex flex-col-reverse overflow-hidden rounded-[7px]" style={{ height: `${(total / max) * 100}%`, '--i': i, transformOrigin: '50% 100%', boxShadow: selMonth === i ? '0 8px 16px -6px rgba(58, 46, 38,.5)' : undefined }}>
-                    {BUCKETS.map((b) => <span key={b.key} className={`vbar !rounded-none tone-${b.tone}`} style={{ height: total ? `${(m[b.key] / total) * 100}%` : 0 }} />)}
-                  </span>
-                </button>
-              );
-            })}
+        <div className="mt-1"><Money value={scopeTotal} animate id="analysis-total" className={`money-hero money-ink ${Math.round(scopeTotal).toLocaleString().length > 10 ? 'long' : ''}`} /></div>
+        {searching && matched.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-2 text-[13px] leading-snug font-medium text-slate-500">
+            {trimmed && <span className="tag tag-amber max-w-full"><span className="truncate">「{trimmed}」</span></span>}
+            {catObj && <span className="tag tag-slate">{catObj.category}</span>}
+            <span>佔{selMonth === null ? '全年' : '當月'}支出 <b className="font-num text-slate-900">{share.toFixed(1)}%</b></span>
           </div>
-        </div>
-        <div className="grid grid-cols-12 gap-[5px] mt-1.5">
-          {months.map((m, i) => <span key={i} className={`font-num text-center text-[10.5px] tabular-nums font-bold ${selMonth === i ? 'text-slate-900' : 'text-slate-400'}`}>{i + 1}</span>)}
-        </div>
-        {searching ? (
-          <p className="text-[11px] text-slate-500 mt-3 text-center">符合搜尋的紀錄，每個月花了多少・點長條只看那個月</p>
-        ) : (
-          <p className="text-[11px] text-slate-500 mt-3 text-center leading-relaxed"><span className="inline-block w-4 border-t-[1.5px] border-dashed border-slate-600/60 align-middle mr-1.5" />虛線是每月預算 <b className="font-num">{k(monthBudget)}</b>（固定＋彈性）・點長條只看那個月<br /><span className="text-slate-400">年度支出集中在某個月是正常的，不代表那個月超支</span></p>
         )}
-      </section>
 
-      <section className="glass-card p-5">
-        <h3 className="sec-title mb-3.5">兩個人<span className="ml-2 text-[13px] font-semibold text-slate-400">{scopeLabel}</span></h3>
-        <StackTube height={12} parts={peopleTotal ? [{ key: 'm', value: people.myself.sum, tone: 'blue' }, { key: 'p', value: people.partner.sum, tone: 'rose' }] : []} />
-        <div className="grid grid-cols-2 gap-3 mt-4">
-          {[['myself', '士程', 'text-blue-700'], ['partner', '佳欣', 'text-rose-700']].map(([key, name, text]) => (
-            <div key={key} className={`flex items-center gap-2.5 min-w-0 ${key === 'partner' ? 'flex-row-reverse text-right' : ''}`}>
-              <PersonDot owner={key} />
-              <div className="min-w-0">
-                <div className={`text-xs font-bold ${text}`}>{name}・{peopleTotal ? Math.round((people[key].sum / peopleTotal) * 100) : 0}%</div>
-                <div className="font-num text-[17px] font-bold tabular-nums text-slate-800 truncate">{fmt(people[key].sum)}</div>
-                <div className="text-[11px] text-slate-400">{people[key].n} 筆</div>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="text-[11px] text-slate-400 mt-3">依記帳人計算（誰記的就算誰的），固定支出多半記在士程名下。</p>
-      </section>
+        {matched.length === 0 ? (
+          <Empty bare>{searching ? `${year} 年找不到符合的支出` : `${year} 年還沒有紀錄`}</Empty>
+        ) : (
+          <>
+            <Stats items={searching ? [
+              { label: '筆數', value: scopeTx.length.toLocaleString() },
+              { label: '平均每筆', value: fmt(scopeTx.length ? scopeTotal / scopeTx.length : 0) },
+              { label: '最高一筆', value: fmt(biggest) },
+            ] : BUCKETS.map((b) => ({ label: b.label, tone: b.tone, value: fmt(scope[b.key]) }))} />
 
-      {/* 已經選了單一分類時，排行只會有一列，就不顯示了 */}
-      {!catObj && (
-        <section className="glass-card p-5">
-          <h3 className="sec-title mb-1">{searching ? '落在哪些分類' : '花最多的分類'}<span className="ml-2 text-[13px] font-semibold text-slate-400">{scopeLabel}</span></h3>
-          <p className="text-[11px] text-slate-400 mb-3.5">點一個分類，整頁只看它</p>
-          <div className="space-y-1">
-            {cats.map((c, i) => (
-              <button key={c.key} type="button" onClick={() => pickCat(c.key)} className="press w-full flex items-center gap-3 text-left py-1.5">
-                <span className="font-num w-4 text-center text-xs font-bold text-slate-400">{i + 1}</span>
-                <CategoryIcon category={c.category} group={c.group} type={c.type} size="sm" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[15px] font-semibold text-slate-800 truncate">{highlight(c.category, trimmed)}<span className="ml-1.5 text-[11px] font-semibold text-slate-400">{c.n} 筆</span></span>
-                    <span className="font-num text-[15px] font-bold tabular-nums text-slate-800 shrink-0">{fmt(c.sum)}</span>
-                  </div>
-                  <Tube value={c.sum} max={catMax} tone={TONE_OF[c.bucket]} height={7} className="mt-1.5" />
-                </div>
-              </button>
-            ))}
-            {cats.length === 0 && <Empty>沒有資料</Empty>}
-          </div>
-        </section>
-      )}
-
-      {/* ── 搜尋時：列出每一筆 */}
-      {searching && (
-        <section className="glass-card p-3">
-          <div className="flex items-baseline justify-between px-2 pt-1.5 pb-1">
-            <h3 className="sec-title">符合的紀錄<span className="ml-2 text-[13px] font-semibold text-slate-400">{scopeLabel}</span></h3>
-            <span className="font-num text-[13px] font-bold tabular-nums text-slate-500">{scopeTx.length} 筆</span>
-          </div>
-          {scopeTx.length === 0 ? (
-            <Empty>{scopeLabel}找不到符合的支出，可以切換上方年份，或換個關鍵字</Empty>
-          ) : (
-            <>
-              {scopeTx.slice(0, shown).map((t) => {
-                const d = String(t.date || '');
-                const [bLabel, bText] = BUCKET_TEXT[bucketOf(t, isFixed)];
+            {/* 每月長條：點一根只看那個月 */}
+            <div className="relative h-44 mt-5 grid grid-cols-12 gap-1.5">
+              {months.map((m, i) => {
+                const total = m.fixed + m.flex + m.annual;
+                const on = selMonth === null || selMonth === i;
                 return (
-                  <button key={t.id} type="button" onClick={() => onEdit && onEdit(t)} className="w-full flex items-center gap-3 px-2 py-2 rounded-2xl text-left transition-colors active:bg-slate-900/5">
-                    <CategoryIcon category={t.category} group={t.group} type={t.type} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[15px] leading-snug font-semibold text-slate-800 truncate">{highlight(t.note || t.category, trimmed)}</span>
-                        <span className={`tag ${t.payer === 'partner' ? 'tag-rose' : 'tag-blue'}`}>{t.payer === 'partner' ? '佳欣' : '士程'}</span>
-                      </div>
-                      <div className="text-xs text-slate-500 truncate mt-0.5">
-                        <span className="font-num">{Number(d.slice(5, 7))}/{Number(d.slice(8, 10))}</span> 週{WEEK[new Date(`${d}T00:00:00`).getDay()]}・{highlight(t.category, trimmed)}<span className={`font-semibold ${bText}`}>・{bLabel}</span>
-                      </div>
-                    </div>
-                    <span className={`font-num tabular-nums font-bold shrink-0 ${isNoSpend(t) ? 'text-slate-400 text-[13px]' : 'text-slate-800 text-[15px]'}`}>{isNoSpend(t) ? '沒花錢' : fmt(amountOf(t))}</span>
+                  <button key={i} type="button" onClick={() => pickMonth(i)} aria-label={`${i + 1} 月 ${fmt(total)}`} aria-pressed={selMonth === i}
+                    className={`h-full min-w-0 flex items-end transition-opacity duration-300 ${on ? '' : 'opacity-50'}`}>
+                    {total > 0 && (
+                      <span className="grow-y w-full min-h-[3px] flex flex-col-reverse gap-px overflow-hidden rounded-t-[4px]" style={{ height: `${(total / max) * 100}%`, '--i': i, transformOrigin: '50% 100%' }}>
+                        {BUCKETS.filter((b) => m[b.key] > 0).map((b) => <span key={b.key} className={`vbar !rounded-none min-h-0 tone-${b.tone}`} style={{ flex: `${m[b.key]} 1 0px` }} />)}
+                      </span>
+                    )}
                   </button>
                 );
               })}
-              {scopeTx.length > shown && (
-                <button type="button" onClick={() => setShown(shown + PAGE)} className="press w-full py-3 text-[13px] font-semibold text-slate-500 flex items-center justify-center gap-1">
-                  再顯示 {Math.min(PAGE, scopeTx.length - shown)} 筆<ChevronDown className="w-4 h-4" strokeWidth={2.4} />
-                </button>
-              )}
-            </>
-          )}
-        </section>
+              {!searching && <span className="absolute inset-x-0 h-px pointer-events-none" style={{ bottom: `${flexLine}%`, background: 'repeating-linear-gradient(90deg, var(--ink-2) 0 4px, transparent 4px 6px)' }} aria-hidden="true" />}
+            </div>
+            <div className="h-px" style={{ background: 'var(--hair)' }} />
+            <div className="grid grid-cols-12 gap-1.5 mt-1.5">
+              {months.map((m, i) => <span key={i} className={`font-num text-center text-[11px] leading-tight tabular-nums ${selMonth === i ? 'font-bold text-slate-900' : 'font-semibold text-slate-500'}`}>{i + 1}</span>)}
+            </div>
+            <div className="mt-3.5 pt-3 text-[13px] leading-normal font-medium text-slate-500" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
+              {!searching && <div><span className="inline-block w-4 h-px align-middle mr-1.5" style={{ background: 'repeating-linear-gradient(90deg, var(--ink-2) 0 4px, transparent 4px 6px)' }} aria-hidden="true" />每月預算 <span className="font-num font-semibold">{k(monthBudget)}</span>（固定＋彈性）</div>}
+              點一根長條，只看那個月。{!searching && '年度支出集中在某個月是正常的，不代表那個月超支。'}
+            </div>
+          </>
+        )}
+      </Card>
+
+      {scopeTx.length > 0 && (
+        <Section title="兩個人" extra={<Pill>{scopeLabel}</Pill>}>
+          <Card>
+            <StackTube parts={[{ key: 'm', value: people.myself.sum, tone: 'blue' }, { key: 'p', value: people.partner.sum, tone: 'rose' }]} />
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              {Object.entries(PEOPLE).map(([key, p]) => (
+                <div key={key} className={`flex items-center gap-2.5 min-w-0 ${key === 'partner' ? 'flex-row-reverse text-right' : ''}`}>
+                  <PersonDot owner={key} />
+                  <div className="min-w-0">
+                    <div className={`text-[13px] leading-tight font-bold ${p.text}`}>{p.name}・{peopleTotal ? Math.round((people[key].sum / peopleTotal) * 100) : 0}%</div>
+                    <div className="font-num text-[18px] leading-tight font-bold tabular-nums whitespace-nowrap mt-0.5">{fmt(people[key].sum)}</div>
+                    <div className="text-[12px] leading-tight font-medium text-slate-500 mt-0.5">{people[key].n.toLocaleString()} 筆</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3.5 pt-3 text-[13px] leading-normal font-medium text-slate-500" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>誰記的就算誰的。固定支出多半記在{PEOPLE.myself.name}名下。</div>
+          </Card>
+        </Section>
+      )}
+
+      {/* 已經選了單一分類時，排行只會有一列，就不顯示了 */}
+      {!catObj && cats.length > 0 && (
+        <Section title={searching ? '落在哪些分類' : '花最多的分類'} extra={<Pill>{scopeLabel}</Pill>}>
+          <Card leaf className="!pb-2">
+            <div className="eyebrow mb-1.5">點一個分類，整頁只看它</div>
+            {cats.map((c, i) => (
+              <button key={c.key} type="button" onClick={() => pickCat(c.key)} className="press w-full flex items-center gap-3 text-left py-2">
+                <span className="font-num w-3 -mr-1 shrink-0 text-center text-[12px] font-semibold text-slate-500">{i + 1}</span>
+                <CategoryIcon category={c.category} group={c.group} type={c.type} />
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate row-t">{highlight(c.category, trimmed)}<span className="ml-1.5 text-[12px] font-medium text-slate-500">{c.n.toLocaleString()} 筆</span></span>
+                    <span className="row-n shrink-0">{fmt(c.sum)}</span>
+                  </span>
+                  <Tube value={c.sum} max={catMax} tone={TONE_OF[c.bucket]} height={6} className="mt-1" />
+                </span>
+              </button>
+            ))}
+          </Card>
+        </Section>
+      )}
+
+      {/* ── 搜尋時：列出每一筆 */}
+      {searching && matched.length > 0 && (
+        <Section title="符合的紀錄" extra={<Pill>{scopeLabel}・{scopeTx.length.toLocaleString()} 筆</Pill>}>
+          <Divided>
+            {scopeTx.length === 0 && <Empty small bare>{selMonth + 1} 月沒有符合的紀錄</Empty>}
+            {scopeTx.slice(0, shown).map((t) => {
+              const d = String(t.date || '');
+              return <TxRow key={t.id} t={t} bucket={bucketOf(t, isFixed)} mark={(s) => highlight(s, trimmed)} onEdit={onEdit} when={`${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} 週${WEEK[new Date(`${d}T00:00:00`).getDay()]}`} />;
+            })}
+            {scopeTx.length > shown && (
+              <button type="button" onClick={() => setShown(shown + PAGE)} className="w-full h-12 flex items-center justify-center gap-2 text-[14px] font-semibold text-slate-700">
+                再顯示 {Math.min(PAGE, scopeTx.length - shown)} 筆<UiIcon name="chevD" tight />
+              </button>
+            )}
+          </Divided>
+        </Section>
       )}
     </div>
   );

@@ -18,7 +18,7 @@
 | 框架 | React 19 | 無 router，用 `currentView` state 切頁 |
 | 建置 | Vite（`rolldown-vite@7.2.5`） | `package.json` 用 overrides 固定 |
 | 樣式 | Tailwind CSS v4 | 5.0「京都・秋」設計系統，見 §5.7 |
-| 圖示 | 自己畫的像素圖＋點陣符號 | 見 §5.7；還沒畫好的分類先用 lucide-react |
+| 圖示 | 自己畫的像素圖＋點陣符號 | 見 §5.7 |
 | 資料 | Firebase Auth（匿名）+ Firestore | persistent local cache 開啟 |
 | 股價 | Finnhub API | 免費 key 寫在 `lib/utils.js`，localStorage 快取 5 分鐘 |
 
@@ -210,7 +210,7 @@ setIsModalOpen(false);
   玻璃元素自己做淡入（`.fade-up`）沒問題，包住玻璃的父層不行。
 - ⚠️ `@layer components` 裡的樣式可以被 Tailwind 工具類別覆寫（例如 `glass-card !rounded-[24px]`）；
   寫在 layer 外的樣式會贏過所有工具類別，新增元件樣式請放進 layer。
-- 分類圖示：`lib/categoryIcons.js`（分類→Lucide 圖示、三桶色調），元件 `components/CategoryIcon.jsx`（`.orb-icon` 玻璃球）。
+- 分類圖示：`lib/categoryIcons.js`（分類→圖檔代號、三桶色調），元件 `components/CategoryIcon.jsx`（22×22 格的像素小圖）。
 
 ### 5.5a 離場動畫與抽屜（3.0）
 - 呼叫端關閉抽屜都是直接 `setSheet(null)`，元件當下就被卸載，沒有機會播離場動畫。
@@ -386,7 +386,7 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
   不然會變成一塊灰。所以進場動畫只放在卡片外層，播完就沒有 `transform`。
 - **元件**：各頁共用的都在 `components/v2.jsx`（檔頭寫了每頁的節奏與擺放規則），總覽 `HomeV2.jsx` 是樣板。
 - **圖示**：符號用 `<UiIcon name="…" />`（點陣在 `lib/uiGlyphs.js`）；分類用 `CategoryIcon`，圖檔是 `icons/cat-<代號>.png`（22×22 格），
-  沒有檔案就退回線條圖示；資產與阿奇的紀錄用 `<IconDot art="ico-…" />`。圖檔放進資料夾就會用，不用改程式。
+  對不到的分類用吊牌（`cat-unknown.png`）；資產與阿奇的紀錄用 `<IconDot art="ico-…" />`。圖檔放進資料夾就會用，不用改程式。
 
 ### 生活記帳盤點表（Google 試算表，2026-12）
 - `tools/ledger-sheet/Code.gs`：貼進 Google 試算表的 Apps Script。每天 6 點（Asia/Taipei）用匿名身分經 Firestore REST 唯讀讀取帳本，重建「YYYY 盤點」「YYYY 明細」分頁；「筆記」分頁只建立一次，不覆蓋。

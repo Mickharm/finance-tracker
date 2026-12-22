@@ -190,6 +190,10 @@
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 
+/* App 最外層：裁掉超出的部分，而且不能被捲動。只用 hidden 的話，手機跳出鍵盤、把輸入框捲進畫面時，
+   會連外層一起往上推，露出底下藏的苔地；clip 就完全不會捲（太舊的瀏覽器不認得 clip，用上一行的 hidden） */
+.app-shell { overflow: hidden; overflow: clip; }
+
 /* ════════════════════════════════════════════════════════════════════════
    背景：紙的底色 → 像素風景（.px-world）→ 內容 → 舞台（.px-dock）→ 導覽列
    ════════════════════════════════════════════════════════════════════════ */
@@ -243,17 +247,12 @@
   .tint-blue    { --tint: rgba(91, 123, 168, 0.08); }
   .tint-rose    { --tint: rgba(213, 138, 144, 0.1); }
   .tint-emerald { --tint: rgba(134, 165, 82, 0.16); }
-  .tint-indigo  { --tint: rgba(108, 126, 160, 0.14); }
-  .tint-amber   { --tint: rgba(210, 160, 63, 0.18); }
   .tint-orange  { --tint: rgba(208, 112, 58, 0.12); }
   .tint-red     { --tint: rgba(196, 84, 61, 0.1); }
   .glass-card[class*="tint-"]::before { content: ''; position: absolute; inset: 3px; z-index: -1; border-radius: calc(var(--r-card) - 3px); pointer-events: none; background: var(--tint); }
 
   /* ─── 浮在內容上面的薄和紙（頁首膠囊、底部導覽、壓在風景上的小東西） ──── */
   .glass { position: relative; background: var(--float); -webkit-backdrop-filter: blur(22px) saturate(110%); backdrop-filter: blur(22px) saturate(110%); box-shadow: var(--float-edge); }
-
-  /* ─── 凹進紙裡的槽 ───────────────────────────────────────────────────── */
-  .glass-well { background: var(--groove); box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.1); }
 
   /* ─── 按鈕 ───────────────────────────────────────────────────────────── */
   .press { transition: transform 0.45s var(--spring); }
@@ -312,13 +311,13 @@
   .chip:active, .slip:active, .pick:active { transform: scale(0.96); transition-duration: 0.08s; }
   .chip.on, .chip[aria-pressed="true"], .slip[aria-pressed="true"], .pick[aria-pressed="true"] { font-weight: 700; background: var(--slip-on); box-shadow: var(--slip-on-edge); }
   /* 沒有紙底的小地方（月曆、星期）選中或今天：只有圈和淡底 */
-  .ring-on, .btn-ink:not(.btn) { color: var(--ink); font-weight: 700; background: var(--mark-wash); box-shadow: inset 0 0 0 1.5px var(--mark); }
+  .ring-on { color: var(--ink); font-weight: 700; background: var(--mark-wash); box-shadow: inset 0 0 0 1.5px var(--mark); }
 
   /* ─── 小籤：篩選、日期、建議、每月分類 ─────────────────────────────── */
   .chip { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 36px; padding: 0 13px; border-radius: 999px; font-size: 14px; line-height: 1; font-weight: 600; white-space: nowrap; }
   .chip-sm { height: 34px; padding: 0 12px; }
   .chip-lg { height: 40px; }                                            /* 裡面有分類圖（33）的小籤用這個，36 會頂到上下緣 */
-  .chip > .cat-art, .chip > .cat-line { margin: -4px 0 -4px -4px; }     /* 圖離左緣 9，四個角才不會跑出兩端的圓弧 */
+  .chip > .cat-art { margin: -4px 0 -4px -4px; }     /* 圖離左緣 9，四個角才不會跑出兩端的圓弧 */
   .chip > .uii { margin: -4px 0; }
   .chip.empty { color: var(--ink-2); background: var(--groove); box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.1); }   /* 還沒有內容（還沒分類） */
 
@@ -399,9 +398,8 @@
   .orb-rose    { --oc: var(--color-rose-700);    --ob: rgba(213, 138, 144, 0.14); --od: #D58A90; }
   .orb-cyan    { --oc: var(--color-cyan-700);    --ob: rgba(111, 163, 164, 0.16); --od: #6FA3A4; }
   .orb-slate   { --oc: var(--color-slate-600);   --ob: var(--groove); --od: #A69C90; }
-  /* 彩色的像素小圖：22×22 格，照 1.5 倍放，不縮放。.cat-line 是圖還沒畫好時的線條圖示，佔一樣的位置 */
+  /* 彩色的像素小圖：22×22 格，照 1.5 倍放，不縮放 */
   .cat-art { flex-shrink: 0; width: 33px; height: 33px; max-width: none; image-rendering: crisp-edges; image-rendering: pixelated; }
-  .cat-line { flex-shrink: 0; display: grid; place-items: center; width: 33px; height: 33px; color: var(--oc); }
   .cat-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--od); }
 
   /* ─── 頭像：圖永遠是 43.5×55.5，圓只有 64、48、40 三種；更小就用 8pt 的圓點 ─── */
@@ -428,6 +426,7 @@
   .tone-rose    { --a: #DFA6A9; --b: #D58A90; }    /* 紅梅 */
   .tone-cyan    { --a: #92B9B8; --b: #6FA3A4; }    /* 水淺蔥 */
   .tone-slate   { --a: #C4BAAD; --b: #A69C90; }    /* 鼠 */
+  .tone-ink     { --a: #5E554D; --b: #2B2622; }    /* 墨（持股的分組、阿奇的其他花費） */
 
   /* ─── 直條圖的一根（或疊起來的一段）：平塗的顏料，外面一圈很細的墨當描邊 ─── */
   .vbar { display: block; width: 100%; border-radius: 4px 4px 0 0; transform-origin: 50% 100%; background: var(--b); box-shadow: inset 0 0 0 0.75px rgba(58, 46, 38, 0.16); }
@@ -507,20 +506,20 @@
 
   /* ─── 月曆的格子（花得越多，紙染得越深）─────────────────────────────────
      .cal-cell 加上 data-q="1..4"（抹茶四階）或 data-y="1..2"（含年度，山吹兩階）；
-     .today 山吹金圈、.sel 墨圈、.later 還沒到的日子。
-     .cal-heat 是舊的寫法（用 --h 給 0–1 的深淺），換完就可以拿掉 ─────────── */
+     .today 山吹金圈、.sel 墨圈（點選今天時兩圈都在）、.later 還沒到的日子。
+     .cal-key 是下面圖例的小方塊，用同一組顏色 ───────────────────────────── */
   .cal-cell { position: relative; height: 52px; padding: 5px 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border-radius: 10px; font-size: 15px; font-weight: 600; transition: transform 0.4s var(--spring); }
   .cal-cell:active { transform: scale(0.95); transition-duration: 0.08s; }
   .cal-cell .amt { font-family: var(--font-num); font-variant-numeric: tabular-nums lining-nums; font-size: 11px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; color: var(--ink-2); }
-  .cal-cell[data-q="1"] { background: rgba(134, 165, 82, 0.1); } .cal-cell[data-q="2"] { background: rgba(134, 165, 82, 0.18); }
-  .cal-cell[data-q="3"] { background: rgba(134, 165, 82, 0.28); } .cal-cell[data-q="4"] { background: rgba(134, 165, 82, 0.4); }
-  .cal-cell[data-y="1"] { background: rgba(210, 160, 63, 0.18); } .cal-cell[data-y="2"] { background: rgba(210, 160, 63, 0.32); }
-  .cal-cell[data-y] .amt { color: var(--color-amber-700); }
+  .cal-key { width: 10px; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 0.5px rgba(58, 46, 38, 0.16); }
+  :is(.cal-cell, .cal-key)[data-q="1"] { background: rgba(134, 165, 82, 0.1); } :is(.cal-cell, .cal-key)[data-q="2"] { background: rgba(134, 165, 82, 0.18); }
+  :is(.cal-cell, .cal-key)[data-q="3"] { background: rgba(134, 165, 82, 0.28); } :is(.cal-cell, .cal-key)[data-q="4"] { background: rgba(134, 165, 82, 0.4); }
+  :is(.cal-cell, .cal-key)[data-y="1"] { background: rgba(210, 160, 63, 0.18); } :is(.cal-cell, .cal-key)[data-y="2"] { background: rgba(210, 160, 63, 0.32); }
+  .cal-cell[data-y] .amt { color: var(--color-amber-800); }
   .cal-cell.today { font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--mark); }
   .cal-cell.sel { box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .cal-cell.today.sel { box-shadow: inset 0 0 0 1.5px var(--ink), inset 0 0 0 3.5px var(--mark); }
   .cal-cell.later { color: var(--ink-3); }
-  .cal-heat { position: absolute; inset: 0; border-radius: 10px; pointer-events: none; background: rgba(134, 165, 82, calc(var(--h, 0) * 0.4)); }
-  .cal-heat.annual { background: rgba(210, 160, 63, calc(var(--h, 0) * 0.32)); }
 
   /* ─── 數字鍵盤（Keypad.jsx）：一片一片的紙，功能鍵是紙槽 ─────────────── */
   .keypad { display: grid; gap: 8px; }
@@ -597,7 +596,7 @@
     background: var(--washi), #FBF5E8;
     box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.7), inset 0 1.5px 0 rgba(255, 255, 255, 0.8), 0 -10px 40px -14px rgba(36, 22, 14, 0.3), 0 30px 60px -20px rgba(36, 22, 14, 0.42);
     animation: sheet-in 0.56s var(--spring-soft) backwards;
-    transition: margin-bottom 0.28s var(--ease-out);
+    transition: margin-bottom 0.28s var(--ease-out), max-height 0.28s var(--ease-out);   /* 鍵盤出來時兩個一起變，上緣才不會先往下跳再滑上來 */
     will-change: transform;
   }
   .sheet-grab { flex-shrink: 0; display: flex; justify-content: center; padding: 8px 0 6px; touch-action: none; cursor: grab; }

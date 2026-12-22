@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- 元件與 hook 同檔是刻意設計 */
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { AnyIcon } from './UiIcon';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { UiIcon } from './UiIcon';
 import orbMultiply from '../assets/art/objects/orb-multiply.webp';
 import orbScreen from '../assets/art/objects/orb-screen.webp';
 
@@ -53,6 +53,22 @@ export const Money = ({ value, digits = 0, className = '', animate = false, id, 
       {animate ? <Num value={abs} digits={digits} id={id} /> : <span>{abs.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: 0 })}</span>}
     </span>
   );
+};
+
+// ─── 量寬度 ──────────────────────────────────────────────────────────────
+// 圖表用：量出外層現在多寬，照實際的寬度畫，字和線就不會跟著螢幕放大縮小，兩側也不會留白。
+// const [box, width] = useWidth(); 把 box 放在外層的 ref；還沒量到之前 width 是 0，先不要畫
+export const useWidth = () => {
+  const [width, setWidth] = useState(0);
+  const box = useCallback((el) => {
+    if (!el) return undefined;
+    const measure = () => setWidth(Math.round(el.clientWidth));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [box, width];
 };
 
 // ─── 玻璃球 ──────────────────────────────────────────────────────────────
@@ -167,7 +183,7 @@ export const Segmented = ({ options, value, onChange, size = 'md', float = false
       <span ref={thumbRef} className="seg-thumb" aria-hidden="true" />
       {options.map(([k, text, icon]) => (
         <button key={String(k)} type="button" className="seg-btn" aria-pressed={value === k} onClick={() => onChange(k)}>
-          {icon && <AnyIcon icon={icon} className="w-3.5 h-3.5" strokeWidth={2.2} />}{text}
+          {icon && <UiIcon name={icon} tight />}{text}
         </button>
       ))}
     </div>
@@ -249,13 +265,23 @@ export const SheetShell = ({ onClose, children, z = 'z-[55]', panelClassName = '
     const el = panelRef.current;
     const vv = window.visualViewport;
     if (!avoidKeyboard || !el || !vv) return undefined;
+    let kb = 0;
     const onResize = () => {
-      const kb = window.innerHeight - vv.height - vv.offsetTop;
+      kb = window.innerHeight - vv.height - vv.offsetTop;
       el.style.setProperty('--kb', kb > 50 ? `${kb}px` : '0px');
     };
     onResize();
     vv.addEventListener('resize', onResize);
-    return () => vv.removeEventListener('resize', onResize);
+    // 抽屜被鍵盤壓矮時，正在輸入的欄位可能跑到下面的按鈕後面，打字時看不到：跟著往上捲，讓它留在看得到的地方
+    const box = el.querySelector('.sheet-body > *');
+    const follow = new ResizeObserver(() => {
+      const field = document.activeElement;
+      if (kb <= 50 || !box.contains(field)) return;
+      const hidden = field.getBoundingClientRect().bottom + 28 - box.getBoundingClientRect().bottom;      // 28：最底下淡進紙裡的那一段
+      if (hidden > 0) box.scrollTop += hidden;
+    });
+    if (box) follow.observe(box);
+    return () => { vv.removeEventListener('resize', onResize); follow.disconnect(); };
   }, [avoidKeyboard]);
 
   const onDown = (e) => {

@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Home, Sofa, Coins, Calculator } from 'lucide-react';
 import { ViewLoader } from '../components/ui';
 import { FINNHUB_API_KEY, getCachedPrices, getTodayString, setCachedPrices } from '../lib/utils';
 import { fmt, fmtSigned, short } from '../lib/format';
-import { Tube } from '../components/glass';
+import { Money, Tube, useWidth } from '../components/glass';
+import { Brush } from '../components/Seal';
 import {
-  Hero, Section, LinkButton, AddButton, Row, Divided, Empty, IconDot, MoneyInput, Field, SmallInput, TextInput, DateInput, Sheet,
+  AddButton, Card, DateInput, Divided, Empty, Field, Figure, Hero, IconDot, LinkButton, MoneyInput, Pill, Row, Section, Sheet, SmallInput, TextInput, Tile,
 } from '../components/v2';
 
 // 新青安房貸（2025-02 撥款）。依青安 3.0「3+3」：2023/8/1 後撥款的案件自撥款日起
@@ -59,6 +59,8 @@ const buildMortgageSchedule = ({ principal, startDate, totalMonths, graceMonths,
 
 const n = (v) => Number(v) || 0;
 const ymLabel = (d) => `${d.getFullYear()}/${d.getMonth() + 1}`;
+const slashDate = (d) => String(d || '').replace(/-/g, '/');
+const HAIR = { boxShadow: 'inset 0 0.5px 0 0 var(--hair)' };
 const fundingTotal = (it) => n(it.amount) * (n(it.shares) > 0 ? n(it.shares) : 1) * (n(it.rate) > 0 ? n(it.rate) : 1);
 const COL = { down_payment: 'mortgage_expenses', misc_appliances: 'mortgage_expenses', analysis: 'mortgage_analysis', funding: 'mortgage_funding' };
 
@@ -82,72 +84,80 @@ const RecordSheet = ({ kind, initial, onSave, onDelete, onClose }) => {
     <Sheet title={`${f.id ? '編輯' : '新增'}${titles[kind]}`} onClose={onClose} submitDisabled={!ok} onSubmit={() => onSave(data, f.id)} onDelete={f.id ? () => onDelete(f.id) : undefined}>
       {kind === 'funding' ? (
         <>
-          <Field label="資金來源"><TextInput value={f.source} onChange={set('source')} placeholder="例如：賣 VOO、定存解約" autoFocus={!f.id} /></Field>
+          <Field label="資金來源"><TextInput value={f.source} onChange={set('source')} placeholder="例如：賣股票、定存解約" autoFocus={!f.id} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <SmallInput label="金額／賣出單價" inputMode="decimal" value={f.amount ?? ''} onChange={(e) => set('amount')(e.target.value.replace(/[^\d.]/g, ''))} />
-            <SmallInput label="股數（選填）" inputMode="decimal" value={f.shares ?? ''} onChange={(e) => set('shares')(e.target.value.replace(/[^\d.]/g, ''))} suffix="股" />
+            <SmallInput label="股數（可不填）" inputMode="decimal" value={f.shares ?? ''} onChange={(e) => set('shares')(e.target.value.replace(/[^\d.]/g, ''))} suffix="股" />
             <SmallInput label="匯率（台幣填 1）" inputMode="decimal" value={f.rate ?? ''} onChange={(e) => set('rate')(e.target.value.replace(/[^\d.]/g, ''))} placeholder="1" />
-            <SmallInput label="股票代碼（選填）" value={f.symbol || ''} onChange={(e) => set('symbol')(e.target.value.toUpperCase())} placeholder="VOO" />
+            <SmallInput label="股票代碼（可不填）" value={f.symbol || ''} onChange={(e) => set('symbol')(e.target.value.toUpperCase())} placeholder="VOO" />
           </div>
-          <div className="text-right text-sm text-slate-500">合計 <b className="font-num text-[22px] text-slate-900 ml-1">{fmt(fundingTotal(f))}</b></div>
+          <div className="flex items-baseline justify-end gap-2 text-[13px] font-medium text-slate-500">合計<Money value={fundingTotal(f)} className="text-[22px] leading-none text-slate-900" /></div>
         </>
       ) : (
         <>
           <Field label="項目"><TextInput value={f.name} onChange={set('name')} placeholder={kind === 'misc_appliances' ? '例如：冰箱' : kind === 'analysis' ? '例如：契稅' : '例如：代書費'} autoFocus={!f.id} /></Field>
           <Field label="金額"><MoneyInput value={f.amount ?? ''} onChange={set('amount')} /></Field>
-          {kind === 'misc_appliances' && <Field label="品牌"><TextInput value={f.brand} onChange={set('brand')} placeholder="選填" /></Field>}
+          {kind === 'misc_appliances' && <Field label="品牌（可不填）"><TextInput value={f.brand} onChange={set('brand')} /></Field>}
         </>
       )}
       {kind !== 'analysis' && (
         <>
           <Field label="日期"><DateInput value={f.date || getTodayString()} onChange={set('date')} /></Field>
-          <Field label="備註"><TextInput value={f.note} onChange={set('note')} placeholder="選填" /></Field>
+          <Field label="備註（可不填）"><TextInput value={f.note} onChange={set('note')} /></Field>
         </>
       )}
     </Sheet>
   );
 };
 
-// 月付金額隨時間的階梯圖，標出現在的位置與寬限期
+// 月付金額隨時間的階梯圖：綠色那一段是寬限期，圓點是現在。畫法和 v2.jsx 的 LineChart 一樣（線寬、格線、終點、字級）
 const PaymentSteps = ({ schedule, current }) => {
-  const W = 320; const H = 112; const padT = 20; const padB = 20;
+  const [box, W] = useWidth();
+  const H = 136; const padT = 34; const padB = 20;
   const max = Math.max(...schedule.map((r) => r.amount));
-  const X = (i) => (i / (schedule.length - 1)) * W;
+  const X = (i) => 6 + (i / (schedule.length - 1)) * (W - 12);
   const Y = (v) => padT + (1 - v / max) * (H - padT - padB);
-  let d = `M0,${Y(schedule[0].amount).toFixed(1)}`;
+  let d = `M${X(0)},${Y(schedule[0].amount).toFixed(1)}`;
   schedule.forEach((r, i) => { if (i && r.amount !== schedule[i - 1].amount) d += ` H${X(i).toFixed(1)} V${Y(r.amount).toFixed(1)}`; });
-  d += ` H${W}`;
-  const ci = current.id - 1;
-  const graceEnd = MORTGAGE_LOAN.graceMonths;
+  d += ` H${X(schedule.length - 1)}`;
+  const graceEnd = X(MORTGAGE_LOAN.graceMonths);
+  const cx = X(current.id - 1); const cy = Y(current.amount);
+  const text = { fontSize: 11, fontWeight: 600, fill: 'var(--color-slate-500)' };
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" style={{ height: H }}>
-      <defs>
-        <linearGradient id="ps-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5B7BA8" stopOpacity="0.3" /><stop offset="100%" stopColor="#5B7BA8" stopOpacity="0" /></linearGradient>
-        <linearGradient id="ps-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#AEC585" /><stop offset="22%" stopColor="#5B7BA8" /><stop offset="100%" stopColor="#6C7EA0" /></linearGradient>
-      </defs>
-      <rect x="0" y={padT - 6} width={X(graceEnd)} height={H - padT - padB + 6} rx="8" fill="rgba(134, 165, 82, 0.2)" />
-      <path d={`${d} V${H - padB} H0 Z`} fill="url(#ps-area)" className="fade-up" style={{ animationDelay: '0.3s', animationDuration: '0.9s' }} />
-      <path d={d} fill="none" stroke="url(#ps-line)" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.4s var(--ease-out) backwards' }} />
-      <line x1={X(ci)} x2={X(ci)} y1="14" y2={H - padB} stroke="#3A332D" strokeWidth="1.5" strokeDasharray="2 3" />
-      <circle cx={X(ci)} cy={Y(current.amount)} r="8" fill="#5B7BA8" opacity="0.28" style={{ transformOrigin: `${X(ci)}px ${Y(current.amount)}px`, animation: 'breathe 2.6s ease-in-out infinite' }} />
-      <circle cx={X(ci)} cy={Y(current.amount)} r="4.5" fill="#fff" stroke="#3A332D" strokeWidth="2.4" />
-      <text x={Math.min(W - 26, X(ci) + 6)} y="11" fontSize="10.5" fontWeight="700" fill="#3A332D">現在</text>
-      <text x="6" y={H - padB - 6} fontSize="10" fontWeight="700" fill="#6E8A43">寬限期</text>
-      <text x={W} y="11" fontSize="10.5" fontWeight="600" fill="#A69C90" textAnchor="end">{fmt(max)}</text>
-      <text x="0" y={H - 4} fontSize="10.5" fontWeight="600" fill="#A69C90">{schedule[0].date.getFullYear()}</text>
-      <text x={W} y={H - 4} fontSize="10.5" fontWeight="600" fill="#A69C90" textAnchor="end">{schedule[schedule.length - 1].date.getFullYear()}</text>
-    </svg>
+    <div ref={box} style={{ height: H }}>
+      {W > 0 && (
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block overflow-visible" role="img" aria-label={`月付金額，${schedule[0].date.getFullYear()} 到 ${schedule[schedule.length - 1].date.getFullYear()} 年`}>
+          <defs>
+            <linearGradient id="ps-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6C7EA0" stopOpacity="0.14" /><stop offset="100%" stopColor="#6C7EA0" stopOpacity="0" /></linearGradient>
+          </defs>
+          <rect x={X(0)} y={padT} width={graceEnd - X(0)} height={H - padT - padB} fill="rgba(134, 165, 82, 0.16)" />
+          {[0, 0.5, 1].map((f) => <line key={f} x1="0" x2={W} y1={padT + f * (H - padT - padB)} y2={padT + f * (H - padT - padB)} className="chart-grid" strokeWidth="0.5" />)}
+          <path d={`${d} V${H - padB} H${X(0)} Z`} fill="url(#ps-area)" className="fade-up" style={{ animationDelay: '0.35s', animationDuration: '0.9s' }} />
+          <path d={d} fill="none" stroke="#6C7EA0" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" pathLength="1" style={{ strokeDasharray: 1, '--len': 1, animation: 'draw 1.3s var(--ease-out) backwards' }} />
+          <text x={(X(0) + graceEnd) / 2} y={padT + 14} {...text} fill="var(--color-emerald-700)" textAnchor="middle">寬限期</text>
+          <g className="pop" style={{ animationDelay: '1.05s', transformOrigin: `${cx}px ${cy}px` }}>
+            <circle cx={cx} cy={cy} r="5.5" fill="#6C7EA0" /><circle cx={cx} cy={cy} r="3.5" fill="var(--card)" />
+            <text x={Math.min(W - 17, Math.max(17, cx))} y={cy - 11} {...text} fontWeight="700" fill="var(--ink)" textAnchor="middle">現在</text>
+          </g>
+          <text x={W - 6} y={padT - 10} {...text} textAnchor="end">最高 {fmt(max)}</text>
+          <text x="6" y={H - 4} {...text}>{schedule[0].date.getFullYear()}</text>
+          <text x={W - 6} y={H - 4} {...text} textAnchor="end">{schedule[schedule.length - 1].date.getFullYear()}</text>
+        </svg>
+      )}
+    </div>
   );
 };
 
-const ListBlock = ({ title, items, total, icon, tone, render, onAdd, onOpen }) => (
-  <Section title={title} extra={<span className="flex items-center gap-2.5"><span className="font-num text-[13px] font-bold tabular-nums text-slate-500">{fmt(total)}</span>
-    <AddButton onClick={onAdd} label={`新增${title}`} /></span>}>
-    {items.length === 0 ? <Empty>還沒有紀錄</Empty> : <Divided>{items.map((it) => <Row key={it.id} left={<IconDot icon={icon} tone={tone} />} {...render(it)} onClick={() => onOpen(it)} />)}</Divided>}
+// 副標：放不下時換行，最多兩行
+const Sub = ({ children }) => <span className="whitespace-normal line-clamp-2 [overflow-wrap:anywhere]">{children}</span>;
+
+const ListBlock = ({ title, items, total, art, render, onAdd, onOpen }) => (
+  <Section title={title} extra={<span className="flex items-center gap-2 shrink-0"><Pill className="font-num tabular-nums">{fmt(total)}</Pill><AddButton onClick={onAdd} label={`新增${title}`} /></span>}>
+    {items.length === 0 ? <Empty small>還沒有紀錄</Empty> : <Divided>{items.map((it) => <Row key={it.id} left={<IconDot art={art} />} {...render(it)} onClick={() => onOpen(it)} />)}</Divided>}
   </Section>
 );
 
-// 3.0 房產：這個月房貸 → 還款進度與月付階梯 → 每年還款 → 買房花的錢與資金來源 → 划算試算
+// 房產：這個月房貸 → 還款進度與月付階梯 → 每年還款 → 買房花的錢與資金來源 → 划算試算
 const MortgageView = ({ mortgageExpenses, mortgageAnalysis, mortgageFunding, loading = false, onSave, onRemove }) => {
   const schedule = useMemo(() => buildMortgageSchedule(MORTGAGE_LOAN), []);
   const current = schedule.find((r) => !r.isPaid) || schedule[schedule.length - 1];
@@ -196,41 +206,35 @@ const MortgageView = ({ mortgageExpenses, mortgageAnalysis, mortgageFunding, loa
   return (
     <div className="space-y-6 stagger">
       <Hero label={`${current.date.getMonth() + 1} 月房貸`} amount={current.amount} id="mortgage-month"
-        sub={<>第 <span className="font-num font-bold text-slate-700">{current.id}</span> / {MORTGAGE_LOAN.totalMonths} 期・利率 <span className="font-num font-bold text-slate-700">{current.rate}%</span>{current.id <= MORTGAGE_LOAN.graceMonths ? '・寬限期只繳息' : ''}</>}>
-        <Tube value={MORTGAGE_LOAN.principal - balance} max={MORTGAGE_LOAN.principal} tone="blue" height={12} />
+        sub={<>第 <span className="font-num font-semibold text-slate-900">{current.id}</span> / {MORTGAGE_LOAN.totalMonths} 期・利率 <span className="font-num font-semibold text-slate-900">{current.rate}%</span>{current.id <= MORTGAGE_LOAN.graceMonths ? '・寬限期只繳息' : ''}</>}>
+        <Tube value={MORTGAGE_LOAN.principal - balance} max={MORTGAGE_LOAN.principal} tone="indigo" />
         <div className="grid grid-cols-2 gap-3 mt-4">
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-slate-500">剩餘本金</div>
-            <div className="font-num text-[17px] font-bold tabular-nums text-slate-800 mt-0.5 truncate">{fmt(balance)}</div>
-          </div>
-          <div className="min-w-0 text-right">
-            <div className="text-[11px] font-semibold text-slate-500">已繳（{paid.length} 期）</div>
-            <div className="font-num text-[17px] font-bold tabular-nums text-slate-800 mt-0.5 truncate">{fmt(paidTotal)}</div>
-          </div>
+          <Figure label="剩餘本金">{fmt(balance)}</Figure>
+          <Figure label={`已繳 ${paid.length} 期`} className="text-right">{fmt(paidTotal)}</Figure>
         </div>
       </Hero>
 
       <Section title="月付會怎麼變">
-        <div className="glass-card px-4 pt-4 pb-3">
+        <Card leaf className="px-4 pt-4 pb-3">
           <PaymentSteps schedule={schedule} current={current} />
           {nextChange && (
-            <div className="mt-2.5 pt-3 flex justify-between items-baseline text-[13px] text-slate-500" style={{ boxShadow: 'inset 0 0.5px 0 0 var(--hair)' }}>
+            <div className="mt-2.5 pt-3 flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] leading-normal font-medium text-slate-500" style={HAIR}>
               <span>下次調整 <span className="font-num font-semibold">{ymLabel(nextChange.date)}</span>・利率 <span className="font-num font-semibold">{nextChange.rate}%</span></span>
-              <span className="font-num tabular-nums font-bold text-slate-800">{fmt(nextChange.amount)}<span className="text-xs text-red-700 ml-1">{fmtSigned(nextChange.amount - current.amount)}</span></span>
+              <span className="font-num font-semibold tabular-nums whitespace-nowrap text-slate-900">{fmt(nextChange.amount)}<span className="ml-1.5 text-orange-700">{fmtSigned(nextChange.amount - current.amount)}</span></span>
             </div>
           )}
-        </div>
+        </Card>
       </Section>
 
       <Section title="每年還款" extra={<LinkButton onClick={() => setShowAllYears(!showAllYears)}>{showAllYears ? '收起' : `全部 ${years.length} 年`}</LinkButton>}>
-        <Divided>
+        <Divided className="[&>.row]:[--seat:34px]">
           {shownYears.map(([y, rows]) => {
             const rates = [...new Set(rows.map((r) => r.rate))];
             const done = rows.every((r) => r.isPaid);
             return (
-              <Row key={y} title={<span className="flex items-center gap-2 font-num">{y} 年{done && <span className="tag tag-emerald">繳完</span>}</span>}
+              <Row key={y} left={<Brush small on={done} />} title={<span className="flex items-center gap-2"><span className="font-num">{y} 年</span>{done && <span className="tag tag-emerald">繳完</span>}</span>}
                 sub={`${rows.length} 期・利率 ${rates.join(' → ')}%`} right={fmt(rows.reduce((s, r) => s + r.amount, 0))}
-                rightSub={<span className="text-slate-400">年底剩 {short(rows[rows.length - 1].balance)}</span>}
+                rightSub={`年底剩 ${short(rows[rows.length - 1].balance)}`}
                 onClick={() => setSheet({ kind: 'year', y, rows })} />
             );
           })}
@@ -238,30 +242,36 @@ const MortgageView = ({ mortgageExpenses, mortgageAnalysis, mortgageFunding, loa
       </Section>
 
       <Section title="買房的錢">
-        <div className="glass-card r-tile grid grid-cols-3 text-center py-4">
-          <div><div className="text-[11px] font-semibold text-slate-500">頭期款來源</div><div className="font-num text-[19px] font-bold text-slate-900 mt-0.5">{short(fundTotal)}</div></div>
-          <div><div className="text-[11px] font-semibold text-slate-500">頭期雜支</div><div className="font-num text-[19px] font-bold text-slate-900 mt-0.5">{short(sum(down))}</div></div>
-          <div><div className="text-[11px] font-semibold text-slate-500">家電雜支</div><div className="font-num text-[19px] font-bold text-slate-900 mt-0.5">{short(sum(misc))}</div></div>
-        </div>
+        <Tile className="grid grid-cols-3 gap-2">
+          <Figure label="頭期款來源">{short(fundTotal)}</Figure>
+          <Figure label="頭期雜支">{short(sum(down))}</Figure>
+          <Figure label="家電雜支">{short(sum(misc))}</Figure>
+        </Tile>
       </Section>
 
-      <ListBlock title="頭期款來源" items={mortgageFunding} total={fundTotal} icon={Coins} tone="indigo" onAdd={() => open('funding')} onOpen={(it) => open('funding', it)}
+      <ListBlock title="頭期款來源" items={mortgageFunding} total={fundTotal} art="ico-invest" onAdd={() => open('funding')} onOpen={(it) => open('funding', it)}
         render={(it) => {
           const sym = (it.symbol || '').trim().toUpperCase();
           const p = prices[sym];
           const hold = p && n(it.shares) > 0 ? p * n(it.shares) * (n(it.rate) || 1) - fundingTotal(it) : null;
           return {
-            title: <span className="flex items-center gap-1.5">{it.source || '資金來源'}{sym && <span className="tag tag-indigo font-num">{sym}</span>}</span>,
-            sub: `${n(it.shares) > 0 ? `${n(it.shares).toLocaleString()} 股 × ${fmt(it.amount, 2)}` : fmt(it.amount)}${n(it.rate) > 1 ? `・匯率 ${it.rate}` : ''}`,
+            title: <span className="flex items-center gap-1.5"><span className="min-w-0 truncate">{it.source || '資金來源'}</span>{sym && <span className="tag tag-slate shrink-0 font-num">{sym}</span>}</span>,
+            // 都是數字，不可以被省略號切掉：放不下就在「・」後面換行
+            sub: (
+              <span className="whitespace-normal">
+                <span className="whitespace-nowrap">{n(it.shares) > 0 ? `${n(it.shares).toLocaleString()} 股 × ${fmt(it.amount, 2)}` : fmt(it.amount)}{n(it.rate) > 1 ? '・' : ''}</span>
+                {n(it.rate) > 1 && <span className="whitespace-nowrap">匯率 {it.rate}</span>}
+                {hold !== null && <span className="block">沒賣的話，現在會{hold > 0 ? `多 ${short(hold)}` : `少 ${short(-hold)}`}</span>}
+              </span>
+            ),
             right: fmt(fundingTotal(it)),
-            rightSub: hold !== null ? <span className="text-slate-400">{hold > 0 ? `沒賣現值多 ${short(hold)}` : `沒賣現值少 ${short(-hold)}`}</span> : null,
           };
         }} />
-      <ListBlock title="頭期雜支" items={down} total={sum(down)} icon={Home} tone="amber" onAdd={() => open('down_payment')} onOpen={(it) => open('down_payment', it)}
-        render={(it) => ({ title: it.name, sub: `${String(it.date || '').replace(/-/g, '/')}${it.note ? `・${it.note}` : ''}`, right: fmt(it.amount) })} />
-      <ListBlock title="家電雜支" items={misc} total={sum(misc)} icon={Sofa} tone="blue" onAdd={() => open('misc_appliances')} onOpen={(it) => open('misc_appliances', it)}
-        render={(it) => ({ title: it.name, sub: `${String(it.date || '').replace(/-/g, '/')}${it.brand ? `・${it.brand}` : ''}${it.note ? `・${it.note}` : ''}`, right: fmt(it.amount) })} />
-      <ListBlock title="划算試算" items={mortgageAnalysis} total={sum(mortgageAnalysis)} icon={Calculator} tone="emerald" onAdd={() => open('analysis')} onOpen={(it) => open('analysis', it)}
+      <ListBlock title="頭期雜支" items={down} total={sum(down)} art="ico-deed" onAdd={() => open('down_payment')} onOpen={(it) => open('down_payment', it)}
+        render={(it) => ({ title: it.name, sub: <Sub>{[slashDate(it.date), it.note].filter(Boolean).join('・')}</Sub>, right: fmt(it.amount) })} />
+      <ListBlock title="家電雜支" items={misc} total={sum(misc)} art="ico-sofa" onAdd={() => open('misc_appliances')} onOpen={(it) => open('misc_appliances', it)}
+        render={(it) => ({ title: it.name, sub: <Sub>{[slashDate(it.date), it.brand, it.note].filter(Boolean).join('・')}</Sub>, right: fmt(it.amount) })} />
+      <ListBlock title="划算試算" items={mortgageAnalysis} total={sum(mortgageAnalysis)} art="ico-soroban" onAdd={() => open('analysis')} onOpen={(it) => open('analysis', it)}
         render={(it) => ({ title: it.name, right: fmt(it.amount) })} />
 
       {sheet?.kind === 'year' && (
@@ -269,7 +279,7 @@ const MortgageView = ({ mortgageExpenses, mortgageAnalysis, mortgageFunding, loa
           <Divided>
             {sheet.rows.map((r) => (
               <Row key={r.id} title={`${r.date.getMonth() + 1} 月・第 ${r.id} 期`} sub={`利率 ${r.rate}%・剩 ${fmt(r.balance)}`} muted={!r.isPaid && r.id !== current.id}
-                right={fmt(r.amount)} rightSub={r.isPaid ? <span className="text-emerald-700">已繳</span> : r.id === current.id ? <span className="text-blue-700">這期</span> : null} />
+                right={fmt(r.amount)} rightSub={r.isPaid ? <span className="text-emerald-700">已繳</span> : r.id === current.id ? <span className="text-amber-700">這期</span> : null} />
             ))}
           </Divided>
         </Sheet>

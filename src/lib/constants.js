@@ -1,24 +1,9 @@
-const COLOR_VARIANTS = {
-  slate:   { bar: 'bg-[#868179]' },
-  stone:   { bar: 'bg-[#8E9488]' },
-  sky:     { bar: 'bg-[#5F7FA3]' },
-  blue:    { bar: 'bg-[#6B7286]' },
-  rose:    { bar: 'bg-[#B07A74]' },
-  emerald: { bar: 'bg-[#6F8F7C]' },
-  amber:   { bar: 'bg-[#B08A3E]' },
-  indigo:  { bar: 'bg-[#A596BC]' },
-  cyan:    { bar: 'bg-[#6FA3A4]' },
-};
-
 const DEFAULT_SETTINGS = { monthlyGroups: [], annualGroups: [], recurringItems: [], lastRecurringCheck: '' };
 const DEFAULT_PRINCIPAL_CONFIG = { assets: { bank: [], invest: [] }, liabilities: { encumbrance: [] } };
 const INCOME_CATEGORIES = ['薪水', '年終獎金', '激勵獎金', '其他獎金'];
 
+// 持股分組的顏色：第 1 組用第 1 個，依序往下。這裡放的是色調的名稱，色值在 index.css 的 .tone-*（山吹、藍鼠、柿、墨、抹茶、朱、藍、紅梅）。
+// 順序不要隨便調：相鄰的兩色在一般視力與紅綠色弱下都分得開，前四色任兩個也分得開；代表人的藍與紅梅排最後，很少用到
+const HOLDINGS_GROUP_TONES = ['amber', 'indigo', 'orange', 'ink', 'emerald', 'red', 'blue', 'rose'];
 
-// ─── Holdings View (持股檢視) ────────────────────────────────────────────────
-// Distinct accent per holdings group so each section reads differently (not all one colour).
-const HOLDINGS_GROUP_THEMES = ['sky', 'emerald', 'amber', 'rose', 'indigo', 'cyan', 'blue', 'slate'];
-// theme.bar is e.g. "bg-[#5F7FA3]"; pull the raw hex for inline styles (donut fills, accents).
-const barToHex = (barClass) => barClass.replace('bg-[', '').replace(']', '');
-
-export { COLOR_VARIANTS, DEFAULT_SETTINGS, DEFAULT_PRINCIPAL_CONFIG, INCOME_CATEGORIES, HOLDINGS_GROUP_THEMES, barToHex };
+export { DEFAULT_SETTINGS, DEFAULT_PRINCIPAL_CONFIG, INCOME_CATEGORIES, HOLDINGS_GROUP_TONES };

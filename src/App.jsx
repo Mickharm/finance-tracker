@@ -516,7 +516,7 @@ function AppContent() {
 
   // --- Main Render ---
   return (
-    <div ref={rootRef} className="relative mx-auto max-w-md h-[100dvh] overflow-hidden text-slate-900 tabular-nums shadow-2xl">
+    <div ref={rootRef} className="app-shell relative mx-auto max-w-md h-[100dvh] text-slate-900 tabular-nums shadow-2xl">
       <Aurora />
       {/* 背景的像素風景（京都・秋）＋最下面的舞台（兩個人、貓、茶席）。只有總覽是清楚的，載入中與其他頁褪到很淡 */}
       <PixelLife clear={appPhase === 'ready' && currentView === 'home'} stage={appPhase === 'ready'} view={activeView} />
@@ -706,7 +706,7 @@ function LockGate() {
 
   if (!unlocked) {
     return (
-      <div className="relative mx-auto max-w-md h-[100dvh] overflow-hidden text-slate-900 tabular-nums shadow-2xl">
+      <div className="app-shell relative mx-auto max-w-md h-[100dvh] text-slate-900 tabular-nums shadow-2xl">
         <LockScreen onUnlock={() => setUnlocked(true)} />
       </div>
     );

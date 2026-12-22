@@ -1,17 +1,24 @@
 import { useMemo, useState } from 'react';
-import { Plus, ArrowDownLeft, ArrowUpRight, Repeat } from 'lucide-react';
 import { ViewLoader } from '../components/ui';
+import { UiIcon } from '../components/UiIcon';
 import { getFixedDepositAmount, getTodayString } from '../lib/utils';
 import { fmt, fmtSigned, pct } from '../lib/format';
 import { Tube } from '../components/glass';
+import { Brush, Seal } from '../components/Seal';
 import {
-  Hero, HeroButton, Section, LinkButton, Row, Divided, Empty, IconDot, Dot, Seg, Field, SmallInput, DateInput, Sheet,
+  Card, DateInput, Divided, Dot, Empty, Field, Figure, Hero, HeroButton, IconDot, LinkButton, Row, Section, Seg, Sheet, SmallInput, Tile,
 } from '../components/v2';
 
 const n = (v) => Number(v) || 0;
 const actualOf = (g) => n(g?.firstrade) + n(g?.ib);
 const effectiveOf = (g) => actualOf(g) + n(g?.withdrawal);
 const ACCOUNT = { FT: 'Firstrade', IB: 'IB' };
+// 每一年的狀態：沒達成用柿色，不用朱色（那不是做錯事）
+const STATUS = {
+  done: { label: '達成', tone: 'emerald', text: 'text-emerald-700' },
+  going: { label: '進行中', tone: 'indigo', text: '' },
+  missed: { label: '未達成', tone: 'orange', text: 'text-orange-700' },
+};
 
 // 每年目標＝(前一年實際＋當年固定存入) × (1＋年化目標)
 const withTargets = (goals) => {
@@ -25,6 +32,12 @@ const withTargets = (goals) => {
   }).reverse();
 };
 
+const CalcLine = ({ label, children, strong = false }) => (
+  <div className={`flex items-baseline justify-between gap-3 text-[14px] leading-tight ${strong ? 'font-semibold text-slate-900' : 'font-medium text-slate-500'}`}>
+    <span>{label}</span><span className="font-num font-semibold tabular-nums whitespace-nowrap">{children}</span>
+  </div>
+);
+
 const GoalSheet = ({ row, onSave, onDelete, onClose }) => {
   const [f, setF] = useState({ roi: row.g.roi ?? '', firstrade: row.g.firstrade ?? '', ib: row.g.ib ?? '', withdrawal: row.g.withdrawal ?? '' });
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value.replace(/[^\d.-]/g, '') }));
@@ -36,15 +49,16 @@ const GoalSheet = ({ row, onSave, onDelete, onClose }) => {
       <div className="grid grid-cols-2 gap-3">
         <SmallInput label="Firstrade" inputMode="decimal" value={f.firstrade} onChange={set('firstrade')} suffix="USD" />
         <SmallInput label="IB" inputMode="decimal" value={f.ib} onChange={set('ib')} suffix="USD" />
-        <SmallInput label="提領／調節（加回去算）" inputMode="decimal" value={f.withdrawal} onChange={set('withdrawal')} suffix="USD" />
+        <SmallInput label="提領（會加回去算）" inputMode="decimal" value={f.withdrawal} onChange={set('withdrawal')} suffix="USD" />
         <SmallInput label="年化目標" inputMode="decimal" value={f.roi} onChange={set('roi')} suffix="%" />
       </div>
-      <div className="glass-card r-tile p-4 text-[13px] text-slate-600 space-y-2">
-        <div className="flex justify-between"><span>前一年實際</span><span className="font-num font-semibold tabular-nums">{fmt(row.prev)}</span></div>
-        <div className="flex justify-between"><span>今年固定存入</span><span className="font-num font-semibold tabular-nums">{fmt(row.deposit)}</span></div>
-        <div className="flex justify-between font-bold text-slate-800"><span>目標（×{(1 + n(f.roi) / 100).toFixed(2)}）</span><span className="font-num tabular-nums">{fmt(target)}</span></div>
-        <div className="flex justify-between font-bold"><span className="text-slate-800">實際</span><span className={`font-num tabular-nums ${eff >= target ? 'text-emerald-700' : 'text-slate-800'}`}>{fmt(eff)}（{fmtSigned(eff - target)}）</span></div>
-      </div>
+      <Tile className="space-y-2.5">
+        <CalcLine label="前一年實際">{fmt(row.prev)}</CalcLine>
+        <CalcLine label="今年固定存入">{fmt(row.deposit)}</CalcLine>
+        <CalcLine label={<>目標（×<span className="font-num">{(1 + n(f.roi) / 100).toFixed(2)}</span>）</>} strong>{fmt(target)}</CalcLine>
+        <CalcLine label="實際" strong>{fmt(eff)}</CalcLine>
+        <CalcLine label="和目標比" strong><span className={eff >= target ? 'text-emerald-700' : ''}>{fmtSigned(eff - target)}</span></CalcLine>
+      </Tile>
     </Sheet>
   );
 };
@@ -58,19 +72,21 @@ const ExchangeSheet = ({ initial, lastRate, onSave, onDelete, onClose }) => {
       submitLabel={twd > 0 ? `${f.type === 'sell' ? '賣出' : '買入'}，NT${fmt(twd)}` : '儲存'}
       onSubmit={() => onSave({ type: f.type, account: f.account, usdAmount: n(f.usdAmount), rate: n(f.rate), date: f.date }, f.id)}
       onDelete={f.id ? () => onDelete(f.id) : undefined}>
-      <Seg size="lg" options={[['buy', '買美金'], ['sell', '賣美金']]} value={f.type} onChange={(type) => set({ type })} />
-      <Seg size="lg" options={[['FT', 'Firstrade'], ['IB', 'IB']]} value={f.account} onChange={(account) => set({ account })} />
-      <div className="grid grid-cols-2 gap-3">
-        <SmallInput label="美金" inputMode="decimal" value={f.usdAmount} onChange={(e) => set({ usdAmount: e.target.value.replace(/[^\d.]/g, '') })} autoFocus={!f.id} suffix="USD" />
-        <SmallInput label="匯率" inputMode="decimal" value={f.rate} onChange={(e) => set({ rate: e.target.value.replace(/[^\d.]/g, '') })} placeholder={lastRate ? String(lastRate) : '32.0'} suffix="TWD" />
+      <Seg options={[['buy', '買美金'], ['sell', '賣美金']]} value={f.type} onChange={(type) => set({ type })} />
+      <Seg options={[['FT', 'Firstrade'], ['IB', 'IB']]} value={f.account} onChange={(account) => set({ account })} />
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <SmallInput label="美金" inputMode="decimal" value={f.usdAmount} onChange={(e) => set({ usdAmount: e.target.value.replace(/[^\d.]/g, '') })} autoFocus={!f.id} suffix="USD" />
+          <SmallInput label="匯率" inputMode="decimal" value={f.rate} onChange={(e) => set({ rate: e.target.value.replace(/[^\d.]/g, '') })} placeholder={lastRate ? String(lastRate) : '32.0'} suffix="TWD" />
+        </div>
+        {lastRate && !f.rate && <div className="flex justify-end mt-2.5"><button type="button" onClick={() => set({ rate: String(lastRate) })} className="chip chip-sm tabular-nums">用上次匯率 {lastRate}</button></div>}
       </div>
-      {lastRate && !f.rate && <button type="button" onClick={() => set({ rate: String(lastRate) })} className="chip chip-sm on-emerald tabular-nums !-mt-1">用上次匯率 {lastRate}</button>}
       <Field label="日期"><DateInput value={f.date} onChange={(date) => set({ date })} /></Field>
     </Sheet>
   );
 };
 
-// 3.0 存股：今年進度 → 每年實際 vs 目標 → 每年列表 → 換匯
+// 存股：今年進度 → 每年實際與目標 → 每年列表 → 換匯
 const StockGoalView = ({ goals, exchanges, onAddYear, onDeleteYear, onSave, onRemove, loading = false }) => {
   const [sheet, setSheet] = useState(null);
   const [showAllEx, setShowAllEx] = useState(false);
@@ -92,55 +108,59 @@ const StockGoalView = ({ goals, exchanges, onAddYear, onDeleteYear, onSave, onRe
   if (loading) return <ViewLoader label="載入存股資料..." />;
   const shownEx = showAllEx ? ex.sorted : ex.sorted.slice(0, 6);
   const newEx = () => setSheet({ kind: 'ex', initial: { id: null, type: 'buy', account: 'FT', usdAmount: '', rate: '', date: getTodayString() } });
-  const toneOf = (r) => (r.diff >= 0 ? 'emerald' : r.g.year < thisYear ? 'rose' : 'blue');
+  const statusOf = (r) => STATUS[r.diff >= 0 ? 'done' : r.g.year < thisYear ? 'missed' : 'going'];
+  const reached = !!cur && cur.diff >= 0;
 
   return (
     <div className="space-y-6 stagger">
       {cur ? (
         <Hero label={`${cur.g.year} 年存股（美金）`} amount={cur.eff} id="stockgoal-eff"
-          sub={<>目標 <span className="font-num font-semibold">{fmt(cur.target)}</span>・{cur.diff >= 0 ? <b className="font-num text-emerald-700">已達成 {fmtSigned(cur.diff)}</b> : <b className="font-num text-slate-800">還差 {fmt(-cur.diff)}</b>}</>}
-          action={<HeroButton icon={Repeat} label="換匯" onClick={newEx} />}>
-          <Tube value={cur.eff} max={cur.target || 1} tone={cur.diff >= 0 ? 'emerald' : 'blue'} height={12} />
-          <div className="flex justify-between text-xs text-slate-500 mt-2.5">
-            <span>年化目標 <span className="font-num font-bold text-slate-700">{n(cur.g.roi)}%</span>・固定存入 <span className="font-num font-bold text-slate-700">{fmt(cur.deposit)}</span></span>
-            <span className="font-num font-bold text-slate-700">{cur.target ? Math.round(Math.min(999, (cur.eff / cur.target) * 100)) : 0}%</span>
+          sub={<>目標 <span className="font-num font-semibold">{fmt(cur.target)}</span>・<span className="whitespace-nowrap">{reached ? <b className="text-emerald-700">已達成 <span className="font-num">{fmtSigned(cur.diff)}</span></b> : <b className="text-slate-900">還差 <span className="font-num">{fmt(-cur.diff)}</span></b>}</span></>}
+          action={<HeroButton icon="swap" label="換匯" onClick={newEx} />}
+          seal={reached && cur.g.year === thisYear && <Seal text="達成" shape="square" />}>
+          <Tube value={cur.eff} max={cur.target || 1} tone={reached ? 'emerald' : 'indigo'} />
+          <div className={`mt-2.5 text-[13px] leading-normal font-medium text-slate-500 ${reached ? 'pr-14' : ''}`}>
+            完成 <span className="font-num font-semibold text-slate-900">{cur.target ? Math.round(Math.min(999, (cur.eff / cur.target) * 100)) : 0}%</span>・年化目標 <span className="font-num font-semibold text-slate-900">{n(cur.g.roi)}%</span>
+            <br />固定存入 <span className="font-num font-semibold text-slate-900">{fmt(cur.deposit)}</span>{n(cur.g.withdrawal) ? <>・含提領 <span className="font-num font-semibold text-slate-900">{fmt(cur.g.withdrawal)}</span></> : null}
           </div>
-          {n(cur.g.withdrawal) ? <div className="text-xs text-slate-400 mt-1">含提領 {fmt(cur.g.withdrawal)}</div> : null}
         </Hero>
-      ) : <Empty>還沒有存股資料</Empty>}
+      ) : <Empty>還沒有存股資料，從下面的「新增年份」開始</Empty>}
 
       {chartRows.length > 0 && (
-        <Section title="每年實際 vs 目標">
-          <div className="glass-card px-4 pt-5 pb-3.5">
-            <div className="flex items-end gap-2.5 h-36">
+        <Section title="每年實際與目標">
+          <Card leaf>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pr-6 text-[12px] leading-none font-semibold text-slate-500">
+              {Object.values(STATUS).map((s) => <span key={s.tone} className="flex items-center gap-1.5"><Dot tone={s.tone} />{s.label}</span>)}
+              <span className="flex items-center gap-1.5"><span className="w-3.5 h-0.5" style={{ background: 'var(--ink)' }} />目標</span>
+            </div>
+            <div className="flex gap-1.5 h-36 mt-5">
               {chartRows.map((r, i) => (
-                <button key={r.g.id} type="button" onClick={() => setSheet({ kind: 'goal', id: r.g.id })} className="press flex-1 h-full relative flex flex-col justify-end" aria-label={`${r.g.year} 年`}>
-                  <span className={`vbar grow-y !rounded-[9px] tone-${toneOf(r)} ${r.g.year === thisYear ? 'lit' : ''}`} style={{ height: `${(r.eff / max) * 100}%`, '--i': i }} />
-                  <span className="absolute left-[-3px] right-[-3px] h-[2.5px] rounded-full bg-slate-800" style={{ bottom: `calc(${(r.target / max) * 100}% - 1px)`, boxShadow: '0 0 0 1.5px rgba(255,255,255,.75)' }} />
+                <button key={r.g.id} type="button" onClick={() => setSheet({ kind: 'goal', id: r.g.id })} className="press flex-1 min-w-0 h-full flex justify-center" aria-label={`${r.g.year} 年`}>
+                  <span className="relative w-full max-w-10 h-full flex items-end">
+                    {r.eff > 0 && <span className={`vbar grow-y min-h-[3px] tone-${statusOf(r).tone}`} style={{ height: `${(r.eff / max) * 100}%`, '--i': i }} />}
+                    {r.target > 0 && <span className="absolute -inset-x-[3px] h-0.5" style={{ bottom: `calc(${(r.target / max) * 100}% - 1px)`, background: 'var(--ink)', boxShadow: '0 0 0 1px var(--card)' }} />}
+                  </span>
                 </button>
               ))}
             </div>
-            <div className="flex gap-2.5 mt-1.5">{chartRows.map((r) => <span key={r.g.id} className={`font-num flex-1 text-center text-[11px] font-bold tabular-nums ${r.g.year === thisYear ? 'text-slate-900' : 'text-slate-400'}`}>{String(r.g.year).slice(2)}</span>)}</div>
-            <div className="flex justify-center flex-wrap gap-x-3.5 gap-y-1 mt-3 text-[11px] font-semibold text-slate-500">
-              <span className="flex items-center gap-1.5"><Dot tone="emerald" className="!w-2 !h-2" />達成</span>
-              <span className="flex items-center gap-1.5"><Dot tone="blue" className="!w-2 !h-2" />進行中</span>
-              <span className="flex items-center gap-1.5"><Dot tone="rose" className="!w-2 !h-2" />未達成</span>
-              <span className="flex items-center gap-1.5"><span className="w-3.5 h-[2.5px] rounded-full bg-slate-800" />目標</span>
+            <div className="h-px" style={{ background: 'var(--hair)' }} />
+            <div className="flex gap-1.5 mt-1.5">
+              {chartRows.map((r) => <span key={r.g.id} className={`flex-1 min-w-0 font-num text-center text-[11px] leading-tight tabular-nums ${r.g.year === thisYear ? 'font-bold text-slate-900' : 'font-semibold text-slate-500'}`}>{String(r.g.year).slice(2)}</span>)}
             </div>
-          </div>
+          </Card>
         </Section>
       )}
 
-      <Section title="每年" extra={<LinkButton onClick={onAddYear}><Plus className="w-3.5 h-3.5" strokeWidth={2.6} />新增年份</LinkButton>}>
-        {rows.length === 0 ? <Empty>從「新增年份」開始</Empty> : (
-          <Divided>
+      <Section title="每年" extra={<LinkButton onClick={onAddYear}><UiIcon name="plus" tight />新增年份</LinkButton>}>
+        {rows.length === 0 ? <Empty small>還沒有年份</Empty> : (
+          <Divided className="[&>.row]:[--seat:34px]">
             {rows.map((r) => {
-              const status = r.diff >= 0 ? ['達成', 'tag-emerald'] : r.g.year < thisYear ? ['未達成', 'tag-rose'] : ['進行中', 'tag-blue'];
+              const s = statusOf(r);
               return (
-                <Row key={r.g.id}
-                  title={<span className="flex items-center gap-2 font-num">{r.g.year} 年<span className={`tag ${status[1]}`}>{status[0]}</span></span>}
-                  sub={`目標 ${fmt(r.target)}・年化 ${n(r.g.roi)}%`}
-                  right={fmt(r.eff)} rightSub={<span className={r.diff >= 0 ? 'text-emerald-700' : 'text-red-700'}>{fmtSigned(r.diff)}{r.target ? `（${pct((r.diff / r.target) * 100)}）` : ''}</span>}
+                <Row key={r.g.id} left={<Brush small on={r.diff >= 0} />}
+                  title={<span className="flex items-center gap-2"><span className="font-num">{r.g.year} 年</span><span className={`tag tag-${s.tone}`}>{s.label}</span></span>}
+                  sub={<span className="whitespace-normal"><span className="whitespace-nowrap">{`目標 ${fmt(r.target)}・`}</span><span className="whitespace-nowrap">{`年化 ${n(r.g.roi)}%`}</span></span>}
+                  right={fmt(r.eff)} rightSub={<span className={s.text}>{fmtSigned(r.diff)}{r.target ? <span className="ml-1.5">{pct((r.diff / r.target) * 100)}</span> : null}</span>}
                   onClick={() => setSheet({ kind: 'goal', id: r.g.id })} />
               );
             })}
@@ -148,27 +168,31 @@ const StockGoalView = ({ goals, exchanges, onAddYear, onDeleteYear, onSave, onRe
         )}
       </Section>
 
-      <Section title="換匯" extra={<LinkButton onClick={newEx}><Plus className="w-3.5 h-3.5" strokeWidth={2.6} />記一筆</LinkButton>}>
-        <div className="glass-card r-tile grid grid-cols-3 text-center py-4 mb-3">
-          <div><div className="text-[11px] font-semibold text-slate-500">淨持有美金</div><div className="font-num text-[19px] font-bold text-slate-900 mt-0.5">{fmt(ex.net)}</div></div>
-          <div><div className="text-[11px] font-semibold text-slate-500">平均買入</div><div className="font-num text-[19px] font-bold text-emerald-700 mt-0.5">{ex.buyRate ? ex.buyRate.toFixed(2) : '—'}</div></div>
-          <div><div className="text-[11px] font-semibold text-slate-500">平均賣出</div><div className="font-num text-[19px] font-bold text-rose-700 mt-0.5">{ex.sellRate ? ex.sellRate.toFixed(2) : '—'}</div></div>
-        </div>
-        {ex.sorted.length === 0 ? <Empty>還沒有換匯紀錄</Empty> : (
-          <>
+      <Section title="換匯" extra={(
+        <span className="flex items-center gap-2 shrink-0">
+          {ex.sorted.length > 6 && <LinkButton onClick={() => setShowAllEx(!showAllEx)}>{showAllEx ? '收起' : `全部 ${ex.sorted.length} 筆`}</LinkButton>}
+          <LinkButton onClick={newEx}><UiIcon name="plus" tight />記一筆</LinkButton>
+        </span>
+      )}>
+        {ex.sorted.length === 0 ? <Empty small>還沒有換匯紀錄</Empty> : (
+          <div className="space-y-4">
+            <Tile className="grid grid-cols-3 gap-2">
+              <Figure label="淨持有美金">{fmt(ex.net)}</Figure>
+              <Figure label="平均買入">{ex.buyRate ? ex.buyRate.toFixed(2) : '—'}</Figure>
+              <Figure label="平均賣出">{ex.sellRate ? ex.sellRate.toFixed(2) : '—'}</Figure>
+            </Tile>
             <Divided>
               {shownEx.map((e) => {
                 const sell = e.type === 'sell';
                 return (
-                  <Row key={e.id} left={<IconDot icon={sell ? ArrowUpRight : ArrowDownLeft} tone={sell ? 'rose' : 'emerald'} />}
-                    title={`${sell ? '賣出' : '買入'} ${fmt(e.usdAmount)} 美金`} sub={`${String(e.date).replace(/-/g, '/')}・${ACCOUNT[e.account] || e.account}・匯率 ${n(e.rate).toFixed(2)}`}
-                    right={<span className={sell ? 'text-emerald-700' : 'text-slate-800'}>{sell ? '+' : '−'}NT{fmt(n(e.usdAmount) * n(e.rate))}</span>}
+                  <Row key={e.id} left={<IconDot round icon={sell ? 'withdraw' : 'deposit'} tone={sell ? 'red' : 'emerald'} />}
+                    title={<>{sell ? '賣出' : '買入'} <span className="font-num">{fmt(e.usdAmount)}</span> 美金</>} sub={`${String(e.date).replace(/-/g, '/')}・${ACCOUNT[e.account] || e.account}`}
+                    right={<span className={sell ? 'text-emerald-700' : ''}>{sell ? '+' : '−'}NT{fmt(n(e.usdAmount) * n(e.rate))}</span>} rightSub={`匯率 ${n(e.rate).toFixed(2)}`}
                     onClick={() => setSheet({ kind: 'ex', initial: { ...e, usdAmount: String(e.usdAmount ?? ''), rate: String(e.rate ?? ''), account: e.account || 'FT', type: e.type || 'buy' } })} />
                 );
               })}
             </Divided>
-            {ex.sorted.length > 6 && <button type="button" onClick={() => setShowAllEx(!showAllEx)} className="press w-full py-3 text-[13px] font-semibold text-slate-500">{showAllEx ? '收起' : `顯示全部 ${ex.sorted.length} 筆`}</button>}
-          </>
+          </div>
         )}
       </Section>
 
@@ -182,7 +206,7 @@ const StockGoalView = ({ goals, exchanges, onAddYear, onDeleteYear, onSave, onRe
       {sheet?.kind === 'ex' && (
         <ExchangeSheet key={sheet.initial.id || 'new'} initial={sheet.initial} lastRate={ex.lastRate} onClose={() => setSheet(null)}
           onSave={(data, id) => { onSave('usd_exchanges', data, id, id ? '已更新換匯' : '已記下換匯'); setSheet(null); }}
-          onDelete={(id) => { setSheet(null); onRemove('usd_exchanges', id, '刪除這筆換匯紀錄？'); }} />
+          onDelete={(id) => { setSheet(null); onRemove('usd_exchanges', id, '確定刪除這筆換匯紀錄？'); }} />
       )}
     </div>
   );
