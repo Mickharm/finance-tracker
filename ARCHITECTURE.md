@@ -95,12 +95,16 @@ artifacts/finance-tracker-production/ledgers/Mick/
 
 | 文件 | 用途 |
 |---|---|
-| `config_{year}`（如 `config_2026`） | **每年一份**的預算設定：`monthlyGroups[]`, `annualGroups[]`, `recurringItems[]`, `lastRecurringCheck:'YYYY-MM'` |
-| `config_v2` | 全域鏡像。新年度第一次開啟時，`config_{newYear}` 不存在會**自動從 config_v2 複製**建立；每次更新 recurringItems / lastRecurringCheck 都會同步雙寫 |
+| `config_{year}`（如 `config_2026`） | **每年一份**的預算設定：`monthlyGroups[]`、`annualGroups[]`、`recurringItems[]`、`lastRecurringCheck:'YYYY-MM'`。固定支出項目可以有 `from`／`until`（`'YYYY-MM'`，選填，沒有就不限）；分類項目可以有 `was[]`（在 App 裡改名前的舊名稱） |
+| `budget_v2_{year}` | 那一年的彈性每月額度：`flexMonthly` |
+| `year_memory_{year}` | 那一年所有支出的濃縮（約 50 KB）：三桶合計、各分類筆數與合計、每則備註分到哪個分類。隔年用來自動分類、給常用建議、比去年花多少（見 §5.9） |
+| `config_v2` | 舊版的全域鏡像。只剩兩個用途：前幾年都找不到完整設定時的最後備援；更新今年的 recurringItems / lastRecurringCheck 時同步寫一份 |
+| `app_lock` | 開啟密碼的雜湊（見 §5.6） |
 | `holdings_config` | 持股組合：`groups[{id,name,stocks[{symbol,purchases[{id,date,shares,price}]}]}]` |
 | `principal_config` | 資產淨值編輯目前值：`assets{bank[],invest[]}, liabilities{encumbrance[]}` |
 
-> 群組/分類是「字串比對」關聯：transaction 的 `group`/`category` 對應 settings 裡群組與項目的 `name`。改名不會自動搬移舊資料。
+> 群組/分類是「字串比對」關聯：transaction 的 `group`/`category` 對應 settings 裡群組與項目的 `name`。改名不會搬移舊資料，
+> 讀的時候由 `lib/categoryAlias.js` 對照新舊名稱（見 §5.9）。**不要直接拿 `category` 字串比對**，一律經過 `makeResolver(settings)`。
 
 ## 5. 核心機制（改動前必讀）
 
@@ -127,14 +131,14 @@ setIsModalOpen(false);
 `withSubmission` wrapper 提供 400ms 防連點與錯誤 toast。
 
 ### 5.3 每月固定支出：全自動入帳
-在 `App.jsx` 的 recurring effect（搜「Recurring — 每月固定支出」）：
-- 觸發條件（缺一不可）：檢視年份=今年、`settingsFromServer===true`（設定已與伺服器核對，
-  用 `onSnapshot(..., { includeMetadataChanges: true })` 的 `fromCache` 判斷）、
-  `lastRecurringCheck !== 當月`、有啟用中的項目、本次開啟未嘗試過（ref 防重入）。
-- 寫入用 `runTransaction`：先讀 `config_{今年}` 確認當月未入帳 → 建立交易 + 更新
-  `lastRecurringCheck`（雙寫 config_v2）。**兩台裝置同時開啟也只會有一台成功**，另一台靜默跳過。
-- 失敗（離線）會重置防重入 ref，下一次設定同步時自動重試。
-- ⚠️ `settingsFromServer` 的 gating 不能拿掉，否則會用快取舊狀態誤判重複入帳。
+規則在 `lib/recurring.js`（純函式，`tests/recurring.test.mjs` 有測試），由 `App.jsx` 的 recurring effect 觸發：
+- 觸發條件（缺一不可）：今年自己的 `config_{今年}` **是完整的**（剛從去年帶過來、還沒寫進資料庫時先不入帳）、
+  已和伺服器核對過（`onSnapshot(..., { includeMetadataChanges: true })` 的 `fromCache`）、當月有該入帳的項目、
+  本次開啟還沒試過這個月（ref 防重入）。和正在看哪一年無關；App 一直開著跨到下個月也會入帳。
+- 哪些項目要入帳：啟用中，而且當月在 `from`～`until` 之內。
+- 三道防線不會重複入帳：① `lastRecurringCheck` 的讀和寫在同一個 `runTransaction`，兩支手機同時開也只有一支成功；
+  ② 每筆的文件代號固定是 `auto-{月份}-{誰}-{名稱}`，記號不見了也不會多一筆；③ 離線時交易會失敗，連上線再試。
+- ⚠️ 「和伺服器核對過」與「設定完整」這兩個條件不能拿掉，否則會用快取舊狀態誤判，或把空的設定當真。
 
 ### 5.4 Service Worker（開啟速度的關鍵）
 - GitHub Pages 所有檔案只有 `cache-control: max-age=600`，沒有 SW 時每次開啟都要重新下載 ~900KB。
@@ -200,9 +204,10 @@ setIsModalOpen(false);
 - 新增支出走 `components/QuickAddSheet.jsx`（FAB、日曆「在這天新增」、`?action=add-expense`）；
   編輯既有紀錄也用同一個抽屜（`setQuickAdd({ edit: t })`），可刪除；儲存時整筆覆寫，取消的餐別／一起吃會移除。
 - `lib/quickAdd.js`：
-  - 自動分類第 1 層＝同備註的歷史多數分類（自己的紀錄優先、一致率 ≥60%）；第 2 層＝包含已知備註或關鍵字表，
-    只當猜測（畫面標「？」）；都對不上就要使用者自己選。第 3 層 Gemini 見 `lib/gemini.js`（下方）。
-  - 常用建議只看該記帳人自己的紀錄（近 90 天為主）；金額幾乎固定的備註會一併帶出金額（$0 也算，例如公司便當帶出 $0）。
+  - 自動分類第 1 層＝同備註的歷史多數分類（一致率 ≥60%；順序是今年自己的 → 今年兩人的 → 去年自己的 → 去年兩人的）；
+    第 2 層＝包含已知備註或關鍵字表，只當猜測（畫面標「？」）；都對不上就要使用者自己選。第 3 層 Gemini 見 `lib/gemini.js`（下方）。
+  - 常用建議只看該記帳人自己的紀錄（近 90 天為主）；金額幾乎固定的備註會一併帶出金額（$0 也算）。
+  - 去年的部分來自 `year_memory_{去年}`，常用建議裡的比重從元旦起 90 天內慢慢降到 0，一月才不會變成空的。
   - 金額可以是 $0：只要有備註和分類就能記下（公司便當、別人請客等）。
   - 這支手機的記帳人存在 `localStorage['ft-device-payer']`，第一次開抽屜時詢問。
 - 新欄位（只在日常飲食）：`meal: 'lunch' | 'dinner'`、`together: true`（這一餐兩人一起，午晚餐都可）。
@@ -211,9 +216,11 @@ setIsModalOpen(false);
 ### 5.5c 2.0 導覽與預算三桶
 - 底部 5 個入口：總覽／明細／＋（記一筆）／分析（子分頁：支出、收入）／資產（子分頁：淨值、持股、存股、佳欣儲蓄、房產、阿奇）。
   預算設定從總覽右上角齒輪進入。App.jsx 用 `activeView` 表示子分頁實際顯示的頁面；舊代號（income、watchlist…）會自動轉到新位置。
-- 預算三桶（`lib/budget.js`）：固定＝啟用中的固定支出加總；彈性＝每月一個總額度，存在 `settings/budget_v2_{year}`（新文件，
-  不動正式版的 `config_{year}`）；年度＝annualGroups 的金額。年度總預算＝固定×12＋彈性×12＋年度。
+- 預算三桶（`lib/budget.js`）：固定＝啟用中的固定支出加總（看 `from`／`until`，每個月可能不同）；彈性＝每月一個總額度，
+  存在 `settings/budget_v2_{year}`；年度＝annualGroups 的金額。年度總預算＝全年固定（逐月加）＋彈性×12＋年度。
   交易歸桶：type annual → 年度；備註＋分類對上固定支出項目 → 固定；其餘 → 彈性。
+  判斷固定支出時，每筆紀錄用**它自己那一年的設定**（`settings.byYear`），今年改了固定支出不會改變去年的合計。
+- 每月分類的 `budget` 是「這個分類一個月的參考金額，含固定支出」，只用來分配彈性額度，不會各自算超支（`monthlyAllocation`）。
 - 兩人每餐（`lib/meals.js`）：午、晚餐都是：有人在那一餐標「兩人一起」兩個人都算，否則各自算；$0 的 請客／自煮／沒吃 算有交代。
 - 分類回測在預算設定頁（leave-one-out）。
 - `lib/gemini.js`（第 3 層）：前兩層都分不出來、且這支手機設了金鑰時，停止打字 0.8 秒後問 Gemini（REST，`x-goog-api-key` 標頭，模型 `gemini-flash-latest`，404 時退回 `gemini-2.5-flash`；結構化 JSON、只能選現有分類或「不確定」）。
@@ -234,9 +241,11 @@ setIsModalOpen(false);
   明細每筆寫「日常飲食・彈性」；分類選單只分「每月」「年度」兩區。
 - 資料結構不變：`config_{year}` 的 monthlyGroups／annualGroups 仍是「群組 → 分類」兩層，交易也照樣存 group，
   因為正式版（main）還在讀。2.0 新增的分類一律放進底層群組「其他」，使用者看不到。
-- 分類管理在預算設定頁：每月分類可新增／刪除；年度項目可新增／改金額／刪除；名稱只有在今年還沒有紀錄時才能改。
+- 分類管理在預算設定頁：每月分類與年度項目都可以新增／改金額／刪除；名稱只有在那一年還沒有紀錄時才能改
+  （`日常飲食` 不能改名，午餐、晚餐的選項跟著它）。改名時會把舊名記進 `was[]`。
+- 預算設定頁可以切到明年先改。只是看不會寫入；按下任何一個儲存，才把整份存成 `config_{明年}`。
   舊制「每個分類的月預算」、舊的分析頁（依預算群組看細項）、GroupSettingsEditor、RecurringManagerModal 已刪除。
-- 固定支出改在預算設定頁直接管理（名稱、金額、每月幾號、記在誰名下、分類、啟用／暫停）。
+- 固定支出改在預算設定頁直接管理（名稱、金額、每月幾號、從幾月開始、到幾月為止、記在誰名下、分類、啟用／暫停）。
 
 ### 5.6 帳號與多裝置
 - 使用者用 `signInAnonymously` 匿名登入（每台裝置一個匿名 UID），但資料都讀寫
@@ -267,6 +276,21 @@ setIsModalOpen(false);
   （每次開都是最新版）、改寫 manifest（id/start_url/scope/名稱）與 iOS 主畫面名稱；
   程式內可用 `__FT_PREVIEW__` 判斷。正式版 SW 對 `/finance-tracker/preview/` 一律放行。
 - 預覽滿意後把 `preview` 合併回 `main` 即上線。2026-11-25 已把 2.0 合併進 main；舊版（1.x）保留在 `legacy/v1` 分支。
+
+### 5.9 跨年與分類的新舊名稱
+每年的設定各存一份，所以元旦那天新的一年還沒有設定。這一段讓它自己接起來：
+- **帶入設定**（`lib/yearConfig.js`，hook 在 `lib/useYearBook.js`）：`config_{今年}` 不存在或不完整（沒有分類）時，
+  往前最多找 3 年，用最近一份完整的；去年就繳完的固定支出（`until`）不帶。和伺服器核對過之後，用 `runTransaction` 寫回資料庫
+  （交易內重讀，另一支手機已經寫好就不動）。離線時先放在記憶體裡用，連上線再寫。
+  過去的年份沒有自己的設定時，借用今年的來顯示，不會寫入。
+- **去年的記憶**（`lib/yearMemory.js`）：App 只訂閱正在看的那一年和今年，一月時自動分類會沒有歷史可用。每年第一次打開時，
+  把去年濃縮成 `year_memory_{去年}`。先用手機快取，筆數和伺服器不同才整年讀一次（約 1,400 次讀取，一支手機一天最多一次）；
+  1/15 之後會重建一次，把一月初補記的去年支出算進去。
+- **新舊名稱對照**（`lib/categoryAlias.js`）：分類歸到「概念」（代號同時是圖示檔名 `cat-<代號>.png`），每個概念列出新舊名稱，
+  兩個方向都對得到。換標籤時在 `CONCEPTS` 的 `now` 加新名稱、舊名稱移到 `old`；在 App 裡改的名字不用加（看 `was[]`）。
+  歷史紀錄不改寫。這個檔案是公開的，不要放人名、公司、學校或只對得到某一筆紀錄的詞。
+- 交給各頁的 `settings` 除了那一年的設定，還有只在記憶體裡的 `year`、`byYear`、`flexByYear`、`memory`，不會寫回資料庫。
+- 測試：`npm test`（`tests/`，不連網路）。
 
 ## 6. UI 慣例
 
@@ -307,9 +331,9 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
 ## 8. 注意事項 / 陷阱清單
 
 1. **不要 `await` Firestore 寫入**後才更新 UI（見 §5.2）——會破壞離線與弱網體驗。
-2. **不要移除 recurring 的 `settingsFromServer` / `runTransaction`**（見 §5.3）——會重現「多裝置重複入帳」bug。
-3. **`config_{year}` 是一年一份**：讀寫預算/固定支出設定時注意「檢視年份」與「今年」的差異；
-   `lastRecurringCheck` 一律寫「今年」的 config + config_v2。
+2. **不要移除自動入帳的「和伺服器核對過」「設定完整」「`runTransaction`」這三個條件**（見 §5.3）——會重現「多裝置重複入帳」bug。
+3. **`config_{year}` 是一年一份**：儲存設定一律走 `App.jsx` 的 `saveYear`（那一年還沒有設定時，它會把前一年整份帶過來一起寫），
+   不要自己 `setDoc` 某幾個欄位，否則會留下沒有分類的半份設定。
 4. **玻璃卡片都有 `backdrop-filter`**：不要把它們包在會做 `opacity` 動畫的父層裡（見 §5.5），也不要一頁塞進幾十張同時可見的玻璃卡片——清單請用一張 `Divided` 裝很多列，不要一列一張卡。
 5. **SW 是 build 產物**：改快取策略只能動 `vite.config.js`；部署後第一次開啟仍是舊版、第二次（或自動 reload 後）才是新版，這是預期行為。
 6. Finnhub API key 是免費方案且暴露在前端（可接受的風險）；報價有 5 分鐘 localStorage 快取，抓價間隔 100ms 防 rate limit。
