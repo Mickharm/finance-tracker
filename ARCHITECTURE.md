@@ -17,8 +17,8 @@
 |---|---|---|
 | 框架 | React 19 | 無 router，用 `currentView` state 切頁 |
 | 建置 | Vite（`rolldown-vite@7.2.5`） | `package.json` 用 overrides 固定 |
-| 樣式 | Tailwind CSS v4 | 3.0 液態玻璃設計系統，見 §5.5 |
-| 圖示 | lucide-react | |
+| 樣式 | Tailwind CSS v4 | 5.0「京都・秋」設計系統，見 §5.7 |
+| 圖示 | 自己畫的像素圖＋點陣符號 | 見 §5.7；還沒畫好的分類先用 lucide-react |
 | 資料 | Firebase Auth（匿名）+ Firestore | persistent local cache 開啟 |
 | 股價 | Finnhub API | 免費 key 寫在 `lib/utils.js`，localStorage 快取 5 分鐘 |
 
@@ -36,15 +36,20 @@ finance-tracker/
     ├── main.jsx            # React 掛載 + Service Worker 註冊/更新流程
     ├── App.jsx             # AppContent：全域 state、Firestore 訂閱、所有寫入 handler、
     │                       #            頁面路由（currentView）、所有「新增/編輯」Modal 的 JSX
-    ├── index.css           # Tailwind 進入點 + 3.0 設計系統（色票、極光、玻璃材質、液體、動畫）
+    ├── index.css           # Tailwind 進入點 + 5.0 設計系統（色票、和紙、漆、玻璃、動畫）
+    ├── assets/art/         # 畫好的圖：風景、天空、鹿、人物、頭像、圖示、材質（和英文 App 同一批）
     ├── lib/
     │   ├── firebase.js     # Firebase 初始化；匯出 auth, db, appId, LEDGER_ID
     │   ├── constants.js    # GLASS_CARD/GLASS_INPUT 玻璃樣式、COLOR_VARIANTS 主題色、
     │   │                   # DEFAULT_SETTINGS、INCOME_CATEGORIES、選單定義
     │   ├── utils.js        # 日期工具、evalArithmetic 計算機、haptic、股價快取、千分位
+    │   ├── pixelWorld.js   # 像素京都的引擎（風景、舞台）；pixelFrames.js 是動作圖上每一格的位置
+    │   ├── uiGlyphs.js     # 點陣符號（15×15 格）；artIcons.js 找彩色小圖
     │   └── format.js       # 2.0 數字格式（fmt、fmtSigned、pct、short 萬/億）與兩人設定 PEOPLE
     ├── components/
-    │   ├── glass.jsx       # 基礎元件：Aurora（紙白背景）、Num/Money、Vessel、Tube、Segmented、SheetShell、useGhostExit
+    │   ├── glass.jsx       # 基礎元件：Num/Money、Vessel（玻璃球）、Tube、Segmented、SheetShell、useGhostExit
+    │   ├── pixelScene.jsx  # PixelLife：什麼時候畫風景、畫多淡、舞台什麼時候在；PixelFace 頭像
+    │   ├── UiIcon.jsx CategoryIcon.jsx Seal.jsx Keypad.jsx Sprite.jsx  # 符號、分類圖示、朱印與紅筆圈、數字鍵盤、單獨拿一格動作圖
     │   ├── Toast.jsx       # ToastProvider / useToast（全域訊息提示）
     │   ├── ui.jsx          # ConfirmationModal、LoadingScreen、ViewLoader（舊版表單元件已全部移除）
     │   ├── QuickAddSheet.jsx # 記帳抽屜（新增與編輯支出共用）
@@ -147,6 +152,8 @@ setIsModalOpen(false);
 - ⚠️ `dist/` 與 `sw.js` 都是 build 產物，**不要手動編輯**；SW 邏輯要改就改 `vite.config.js` 的模板。
 
 ### 5.5 設計系統（3.1「紙白墨金」：宣紙的白、墨色的字與按鈕、一點點金，只用淺色）
+> 這一節是 3.1 的由來。材質、背景、液體的做法已經由 §5.7（5.0）取代；使用者的偏好、離場動畫、`@layer` 的規則仍然適用。
+
 2026-11-28 3.0「琉璃」全面改版（舊的和紙風格在 `backup/pre-liquid-glass-20261128` 分支）；同一天再把配色換成「紙白墨金」。
 配色是 Mick 在選色頁上一輪一輪挑出來的，方向請維持：
 - 他要的是**低飽和、低調、日式**，但低飽和色直接放在白底上他覺得「很醜」；最後選的是「墨金」的淺色版「紙白」。
@@ -272,12 +279,12 @@ setIsModalOpen(false);
 
 - **卡片**：用 `.glass-card`（或 `GLASS_CARD`）；清單用 `Divided`＋`Row`；不要自己拼卡片樣式，也不要再加 Tailwind 的 `border`
   （預設是文字色，會畫出一圈深色框）。
-- **每頁版型**：最上面一張 `Hero` 大玻璃卡（`amount` 給數字就會數數；比例條、小統計放進 children）→ `Section` 一段一段往下。
+- **每頁版型**：最上面一張 `Hero` 主卡（`amount` 給數字就會數數；比例條、小統計放進 children）→ `Section` 一段一段往下。
   頁面最外層加 `stagger`。
 - **顏色**：語意色用 `tone` 名稱（emerald／indigo／amber／blue／rose／red／cyan／slate），元件會對到
   `.tone-*`、`.orb-*`、`.tag-*`、`.chip.on-*`。持股群組的顏色仍從 `COLOR_VARIANTS` 取。
-- **按鈕**：主要 `.btn .btn-ink`、次要 `.btn .btn-glass`、刪除 `.btn .btn-danger`（確認刪除用 `.btn-red`）、
-  「新增一筆」這類空位用 `.btn .btn-dashed`；圓形小鈕 `.icon-btn`；可選的小籤 `.chip`（選中 `aria-pressed` 或 `.on`）。
+- **按鈕**：主要 `.btn .btn-ink`、次要 `.btn .btn-glass`、刪除 `.btn .btn-danger`，高度用 `h-14`／`h-[52px]`／`h-11`／`h-9`；
+  圓形小鈕 `.icon-btn .btn-glass`；「還是空的、等著放東西」的位置才用 `.btn-dashed`；可選的小籤 `.chip`（選中 `aria-pressed` 或 `.on`）。
 - **輸入**：文字 `TextInput`、日期 `DateInput`、金額 `MoneyInput`、小欄位 `SmallInput`（都在 `v2.jsx`，樣式是 `.field`）。
 - **抽屜**：新增／編輯一律用 `components/v2.jsx` 的 `Sheet`（支出用 `QuickAddSheet`）；刪除確認用
   `requestDelete` / `requestConfirmation`（App.jsx）觸發共用 `ConfirmationModal`。
@@ -285,7 +292,7 @@ setIsModalOpen(false);
   （iPhone 沒有 Vibration API，`lib/utils.js` 改用 iOS 17.4+ 的 switch 核取方塊觸發輕觸回饋，必須在點按當下呼叫）。
 - **金額**：顯示用 `Money`（小一號的 `$`＋等寬數字；`animate` 會數數）或 `fmt()`。
 - **日期**：一律 `'YYYY-MM-DD'` 字串（`toLocalISOString`/`getTodayString`），比較用字串比較。
-- **進度條**：`Tube`／`StackTube`；剩餘 <10% 可加 `alert`（`budget-alert-glow` 呼吸光）。
+- **進度條**：`Tube`／`StackTube`（`limit` 是額度，超過會變朱色；`marker` 畫一道刻度）；剩餘 <10% 可加 `alert`。
 - Safe area：頁首、底部導覽、抽屜都已在各自的 class 裡處理 `env(safe-area-inset-*)`，勿硬編 padding。
 - **改畫面後怎麼檢查**：無頭 WebKit 的截圖不會畫出 `backdrop-filter`，要看玻璃模糊請用 Chromium 截圖或實機。
 
@@ -310,7 +317,7 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
 2. **不要移除 recurring 的 `settingsFromServer` / `runTransaction`**（見 §5.3）——會重現「多裝置重複入帳」bug。
 3. **`config_{year}` 是一年一份**：讀寫預算/固定支出設定時注意「檢視年份」與「今年」的差異；
    `lastRecurringCheck` 一律寫「今年」的 config + config_v2。
-4. **玻璃卡片都有 `backdrop-filter`**：不要把它們包在會做 `opacity` 動畫的父層裡（見 §5.5），也不要一頁塞進幾十張同時可見的玻璃卡片——清單請用一張 `Divided` 裝很多列，不要一列一張卡。
+4. **只有浮著的東西有 `backdrop-filter`**（頁首膠囊、底部導覽、頂部分頁）：不要把它們包在會做 `opacity` 動畫的父層裡；卡片是不透明的和紙，不要加模糊。清單請用一張 `Divided` 裝很多列，不要一列一張卡。
 5. **SW 是 build 產物**：改快取策略只能動 `vite.config.js`；部署後第一次開啟仍是舊版、第二次（或自動 reload 後）才是新版，這是預期行為。
 6. Finnhub API key 是免費方案且暴露在前端（可接受的風險）；報價有 5 分鐘 localStorage 快取，抓價間隔 100ms 防 rate limit。
 7. `getFixedDepositAmount()`（lib/utils.js）內含佳欣儲蓄的年度定存金額規則（寫死的年份區間），是業務邏輯不是 bug。
@@ -320,10 +327,26 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
 
 ### 5.6 4.0「京都・秋」（2026-11-30）
 - 背景：生成（和紙）的暖白＋很淡的像素京都秋景（清水寺、三重塔、紅葉、奈良的鹿），只在頁首下面清楚、往下留白；畫面最下面是像素舞台（兩個人、金漸層貓、抹茶茶席）。場景與濃淡（wash 0.7）是使用者定案的，不提供切換。
-- 程式：`src/components/pixelScene.jsx`（PixelLife 背景＋舞台、PixelFace 像素頭像、PixelIcon 分類小圖示）；引擎 `src/lib/pixelWorld.js` 是由 `tools/pixel/*.js` 用 `node tools/pixel/build.cjs` 產生的，不要直接改。
+- 程式與畫法在 5.0 換成和英文 App 同一套（§5.7），舊的像素圖產生器 `tools/pixel/` 已刪除。
 - 配色是一套和色：墨 #2B2622、金 #C0963F；抹茶（emerald）、藍（blue＝士程）、藍鼠（indigo＝固定）、山吹（amber＝年度、今天）、柿（orange＝吃緊）、朱（red＝超支）、紅梅（rose＝佳欣）。Tailwind 的色名沿用，色值換掉。
 - 裝水的容器一律是玻璃球（`Vessel`，傳 size）；超支時主卡標題改「本月已超支」、數字是朱色的正數（不顯示負號）。
 - 卡片不做後方模糊（背景會動，效能考量）；舞台不攔觸控，點小人用座標判斷。記一筆會發出 `pixel:spend` 事件讓舞台撒金幣。
+
+### 5.7 5.0：和英文 App 同一個世界、同一套材質（2026-12-22）
+- **圖**在 `src/assets/art/`，和英文 App（ngsl-learner v8）是同一批。1 格美術像素＝1.5pt，任何地方都不縮放；放不下就改版面。
+- **引擎** `lib/pixelWorld.js`＋`lib/pixelFrames.js` 也是同一份，可以直接改（記得兩邊一起改）。`components/pixelScene.jsx` 決定什麼時候畫：
+  總覽與鎖定畫面的風景清楚、會動，往下捲就褪掉；其他頁很淡、每分鐘換一次天色，舞台只在捲到最上或最下時出現；抽屜打開時都停住。
+  網址加 `#t=18.2` 可以固定時刻（檢查畫面用）。頁首日期的字色看天色有多亮（`data-sky`）。
+- **小人做什麼**看 `pixelWorld.js` 的 `ACTS`（平常、超支、記一筆成功各一組）。動作圖補了新的一格，寫進 `FRAMES` 就會用；還沒畫的先用 `or` 那一格。
+  `pixel:spend` 事件＝記一筆成功（這支手機的主人跳起來撒金幣），`pixel:mood` 事件＝這個月夠不夠用（總覽發的）。
+- **材質**（`index.css` 的 `@layer components`）：和紙 `.glass-card`、小磚 `.r-tile`、黑漆 `.btn-ink`、透明玻璃 `.btn-glass`、浮著的薄紙 `.glass`、紙槽 `.seg`／`.field`。
+  每種材質只代表一件事：漆＝會寫入資料的那一下（一個畫面除了＋號最多一個），玻璃＝其他可以按的，山吹金圈＝選中或今天，朱＝超支、刪除、印泥。
+  金楓葉（`.leaf`）只放主卡與圖表卡，而且右上角沒有東西的時候。
+- ⚠️ **玻璃與印章靠 `mix-blend-mode` 和底下的紙混色**：它們和紙之間不可以有 `transform`、`opacity`、`filter`、`isolation`、`will-change`，
+  不然會變成一塊灰。所以進場動畫只放在卡片外層，播完就沒有 `transform`。
+- **元件**：各頁共用的都在 `components/v2.jsx`（檔頭寫了每頁的節奏與擺放規則），總覽 `HomeV2.jsx` 是樣板。
+- **圖示**：符號用 `<UiIcon name="…" />`（點陣在 `lib/uiGlyphs.js`）；分類用 `CategoryIcon`，圖檔是 `icons/cat-<代號>.png`（22×22 格），
+  沒有檔案就退回線條圖示；資產與阿奇的紀錄用 `<IconDot art="ico-…" />`。圖檔放進資料夾就會用，不用改程式。
 
 ### 生活記帳盤點表（Google 試算表，2026-12）
 - `tools/ledger-sheet/Code.gs`：貼進 Google 試算表的 Apps Script。每天 6 點（Asia/Taipei）用匿名身分經 Firestore REST 唯讀讀取帳本，重建「YYYY 盤點」「YYYY 明細」分頁；「筆記」分頁只建立一次，不覆蓋。
