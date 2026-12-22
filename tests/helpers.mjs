@@ -30,7 +30,7 @@ export const oldSettings = () => ({
 export const newSettings = () => ({
   monthlyGroups: [
     { name: '吃喝', items: [item('日常飲食', 9000), item('食材採買', 2000)] },
-    { name: '車', items: [item('交通油資', 2000)] },
+    { name: '車', items: [item('交通費', 2000)] },
     { name: '住家', items: [item('生活用品', 1000), item('水電費', 900), item('房貸', 8000)] },
     { name: '個人', items: [item('服飾美容', 1000), item('醫療保健', 500), item('運動休閒', 1500), item('手機通訊', 1300), item('數位訂閱', 500)] },
     { name: '學習', items: [item('學貸', 2000)] },

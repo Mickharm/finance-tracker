@@ -1,7 +1,7 @@
 // ─── 分類名稱的新舊對照 ─────────────────────────────────────────────────────
 // 交易是用「type＋分類名稱」的文字去對設定，分類一改名，舊紀錄就脫鉤。這裡把分類歸到「概念」
 // （代號同時是圖示的檔名 cat-<代號>），每個概念列出新舊名稱，兩個方向都對得到：
-//   去年的「交通/油資」→ 今年設定裡的「交通油資」；今年的「交通油資」→ 去年設定裡的「交通/油資」。
+//   去年的「交通/油資」→ 今年設定裡的「交通費」；今年的「交通費」→ 去年設定裡的「交通/油資」。
 // 名稱是候選清單，取「設定裡存在的第一個」：名稱微調時在 now 多加一個候選就好。
 // 不方便一個個列的用 PATTERNS（看名稱裡的字）。
 // 在 App 裡自己改的名字不用加在這裡，設定的項目會記住舊名（was，見 BudgetView）。
@@ -16,7 +16,7 @@ const normNote = (s) => String(s ?? '').trim().replace(/\s+/g, ' ');
 const CONCEPTS = {
   meal: { type: 'monthly', now: ['日常飲食'] },
   grocery: { type: 'monthly', now: ['食材採買', '超市採買'], old: ['糧食補給'] },
-  fuel: { type: 'monthly', now: ['交通油資'], old: ['交通/油資'] },
+  fuel: { type: 'monthly', now: ['交通費', '交通油資'], old: ['交通/油資'] },   // 加油、充電、停車、搭車
   daily: { type: 'monthly', now: ['生活用品'], old: ['房屋雜支', '房子雜支', '生活雜支'] },
   utility: { type: 'monthly', now: ['水電費'], old: ['水/電費', '公共水/電費'] },
   clothes: { type: 'monthly', now: ['服飾美容'], old: ['治裝/美容', '治裝/剪髮'] },
@@ -27,11 +27,13 @@ const CONCEPTS = {
   subscription: { type: 'monthly', now: ['數位訂閱'], old: ['影視相關', '生產力工具', '各類會員'] },
   mortgage: { type: 'monthly', now: ['房貸'] },
   studentloan: { type: 'monthly', now: ['學貸'] },
+  carloan: { type: 'monthly', now: ['車貸'] },
   misc: { type: 'monthly', now: ['其他'], old: ['雜支', '各類品項'] },
   incometax: { type: 'annual', now: ['所得稅'], old: ['所得稅務', '所得稅*2'] },
   housetax: { type: 'annual', now: ['房屋稅險'], part: ['所得稅務'] },
   cartax: { type: 'annual', now: ['車輛稅險'], old: ['汽機車稅務', '汽車保險', '汽、機車稅務'] },
   carcare: { type: 'annual', now: ['車輛保養'], old: ['汽車保養', '汽機車維修', '汽車保養*2', '汽、機車維修'] },
+  carbuy: { type: 'annual', now: ['購車', '買車'] },
   community: { type: 'annual', now: ['管理費'], old: ['管理/網路費', '網路費'] },
   insurance: { type: 'annual', now: ['個人保險'] },
   redpacket: { type: 'annual', now: ['過年紅包'] },

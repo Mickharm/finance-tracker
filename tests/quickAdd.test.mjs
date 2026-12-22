@@ -99,7 +99,7 @@ test('關鍵字：新舊標籤都找得到設定裡存在的那一個', () => {
   today(2027, 1, 1);
   const a = thisYear([], { mem: null }); const b = thisYear([], { cfg: oldSettings(), mem: null });
   const cases = [
-    ['去加油', '月:交通油資', '月:交通/油資'], ['買菜', '月:食材採買', '月:糧食補給'], ['繳電費', '月:水電費', '月:水/電費'], ['看醫生', '月:醫療保健', '月:醫療相關'], ['健身房', '月:運動休閒', '月:運動/娛樂'],
+    ['去加油', '月:交通費', '月:交通/油資'], ['超充站充電', '月:交通費', '月:交通/油資'], ['買菜', '月:食材採買', '月:糧食補給'], ['繳電費', '月:水電費', '月:水/電費'], ['看醫生', '月:醫療保健', '月:醫療相關'], ['健身房', '月:運動休閒', '月:運動/娛樂'],
     ['看電影', '月:運動休閒', '月:運動/娛樂'], ['貓砂', '年:阿奇吃用', '年:食物/貓砂'], ['Netflix', '月:數位訂閱', '月:影視相關'], ['ChatGPT', '月:數位訂閱', '月:生產力工具'], ['訂飯店', '年:旅遊', '年:機票/飯店'],
     ['展覽門票', '年:旅遊', '年:各類票券'], ['吃火鍋', '月:日常飲食', '月:日常飲食'], ['母親節火鍋', '年:送禮孝親', '月:日常飲食'], // 舊標籤沒有孝親，照舊算吃飯
   ];
@@ -107,6 +107,17 @@ test('關鍵字：新舊標籤都找得到設定裡存在的那一個', () => {
     assert.equal(guess(note, a), `kw:${next}`, note);
     assert.equal(guess(note, b), `kw:${old}`, note);
   });
+});
+
+test('買車的東西：有「購車」標籤才猜；充電線、充電樁不是充電的錢', () => {
+  today(2027, 1, 1);
+  const cfg = newSettings();
+  const without = thisYear([], { mem: null });
+  ['車子隔熱紙', '充電樁安裝', '充電線'].forEach((note) => assert.equal(guess(note, without), null, note));
+  cfg.annualGroups.find((g) => g.name === '車').items.push({ name: '購車', budget: 1 });
+  const withTag = thisYear([], { cfg, mem: null });
+  ['車子隔熱紙', '充電樁安裝'].forEach((note) => assert.equal(guess(note, withTag), 'kw:年:購車', note));
+  assert.equal(guess('充電線', withTag), null);
 });
 
 test('關鍵字對到的分類已經刪掉：不會亂給一個不存在的', () => {

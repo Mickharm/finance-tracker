@@ -8,9 +8,9 @@ import { newSettings, oldSettings } from './helpers.mjs';
 beforeEach(() => registerCategories({ ...newSettings(), year: 2027 }));
 
 test('新舊名稱對到同一個代號', () => {
-  const same = [['meal', '日常飲食'], ['grocery', '食材採買', '糧食補給'], ['fuel', '交通油資', '交通/油資'], ['daily', '生活用品', '房屋雜支', '生活雜支'], ['utility', '水電費', '水/電費'], ['clothes', '服飾美容', '治裝/剪髮'], ['sport', '運動休閒', '運動/娛樂'], ['phone', '手機通訊', '手機話費'], ['subscription', '數位訂閱', '影視相關', '生產力工具', '各類會員'], ['mortgage', '房貸'], ['misc', '其他', '雜支']];
+  const same = [['meal', '日常飲食'], ['grocery', '食材採買', '糧食補給'], ['fuel', '交通費', '交通油資', '交通/油資'], ['daily', '生活用品', '房屋雜支', '生活雜支'], ['utility', '水電費', '水/電費'], ['clothes', '服飾美容', '治裝/剪髮'], ['sport', '運動休閒', '運動/娛樂'], ['phone', '手機通訊', '手機話費'], ['subscription', '數位訂閱', '影視相關', '生產力工具', '各類會員'], ['mortgage', '房貸'], ['studentloan', '學貸'], ['carloan', '車貸'], ['misc', '其他', '雜支']];
   same.forEach(([id, ...names]) => names.forEach((n) => assert.equal(getCategoryIconId(n, '', 'monthly'), id, n)));
-  const annual = [['incometax', '所得稅', '所得稅*2'], ['housetax', '房屋稅險'], ['cartax', '車輛稅險', '汽車保險'], ['carcare', '車輛保養', '汽機車維修'], ['community', '管理費', '管理/網路費'], ['insurance', '個人保險'], ['redpacket', '過年紅包'], ['gift', '送禮孝親', '生日禮物'], ['travel', '旅遊', '各類票券'], ['catfood', '阿奇吃用', '玩具/生活用品'], ['catcare', '阿奇照護', '洗澡/清潔'], ['study', '進修學費', '隨便哪裡的學費'], ['appliance', '家電修繕'], ['reserve', '預備金']];
+  const annual = [['incometax', '所得稅', '所得稅*2'], ['housetax', '房屋稅險'], ['cartax', '車輛稅險', '汽車保險'], ['carcare', '車輛保養', '汽機車維修'], ['carbuy', '購車', '買車'], ['community', '管理費', '管理/網路費'], ['insurance', '個人保險'], ['redpacket', '過年紅包'], ['gift', '送禮孝親', '生日禮物'], ['travel', '旅遊', '各類票券'], ['catfood', '阿奇吃用', '玩具/生活用品'], ['catcare', '阿奇照護', '洗澡/清潔'], ['study', '進修學費', '隨便哪裡的學費'], ['appliance', '家電修繕'], ['reserve', '預備金']];
   annual.forEach(([id, ...names]) => names.forEach((n) => assert.equal(getCategoryIconId(n, '', 'annual'), id, n)));
 });
 
