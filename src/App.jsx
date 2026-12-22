@@ -784,7 +784,7 @@ export default function App() {
     <ToastProvider>
       <LockGate />
       {/* 接手 index.html 的 pre-loader（同一片黑漆與圖示），掀開後露出後面的畫面 */}
-      <div className="boot-veil" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}icon.png`} alt="" /><span className="wait-dots"><i /><i /><i /></span></div>
+      <div className="boot-veil" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}icon-512.png`} alt="" /><span className="wait-dots"><i /><i /><i /></span></div>
     </ToastProvider>
   );
 }

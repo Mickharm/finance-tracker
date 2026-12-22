@@ -6,21 +6,12 @@
   "scope": "/finance-tracker/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#200703",
+  "background_color": "#110000",
   "theme_color": "#FBF6EC",
   "icons": [
-    {
-      "src": "/finance-tracker/icon.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/finance-tracker/icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "/finance-tracker/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/finance-tracker/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/finance-tracker/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     {
@@ -28,14 +19,14 @@
       "short_name": "記一筆",
       "description": "直接開啟新增支出視窗",
       "url": "/finance-tracker/?action=add-expense",
-      "icons": [{ "src": "/finance-tracker/icon.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/finance-tracker/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "支出分析",
       "short_name": "分析",
       "description": "查看本月支出分析",
       "url": "/finance-tracker/?action=analysis",
-      "icons": [{ "src": "/finance-tracker/icon.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/finance-tracker/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

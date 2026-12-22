@@ -30,7 +30,7 @@ finance-tracker/
 ├── vite.config.js          # base 路徑 + sw-precache 外掛（自動產生 dist/sw.js，見 §5.4）
 ├── public/
 │   ├── manifest.webmanifest  # PWA manifest（含 shortcuts 主畫面捷徑）
-│   └── icon.png
+│   └── icon-*.png …         # App 圖示（玻璃球裡的阿奇，黑漆底）；maskable 四周留得比較多，給會裁圖示的手機用
 ├── .github/workflows/deploy.yml  # push main → build → GitHub Pages
 └── src/
     ├── main.jsx            # React 掛載 + Service Worker 註冊/更新流程
@@ -337,7 +337,8 @@ npx eslint src/    # 檢查（有少量既有警告為 baseline）
 - **引擎** `lib/pixelWorld.js`＋`lib/pixelFrames.js` 也是同一份，可以直接改（記得兩邊一起改）。`components/pixelScene.jsx` 決定什麼時候畫：
   總覽與鎖定畫面的風景清楚、會動，往下捲就褪掉；其他頁很淡、每分鐘換一次天色，舞台只在捲到最上或最下時出現；抽屜打開時都停住。
   網址加 `#t=18.2` 可以固定時刻（檢查畫面用）。頁首日期的字色看天色有多亮（`data-sky`）。
-- **小人做什麼**看 `pixelWorld.js` 的 `ACTS`（平常、超支、記一筆成功各一組）。動作圖補了新的一格，寫進 `FRAMES` 就會用；還沒畫的先用 `or` 那一格。
+- **小人做什麼**看 `pixelWorld.js` 的 `ACTS`（平常、超支、記一筆成功各一組）。要加動作：圖接在動作圖右邊，位置寫進 `FRAMES`，再加進 `ACTS`。
+  兩格的動作自己輪流播（`beat` 秒換一格）、不加呼吸；一格的靠 1 格的呼吸，`KEEP` 是呼吸時不動的那幾列。
   `pixel:spend` 事件＝記一筆成功（這支手機的主人跳起來撒金幣），`pixel:mood` 事件＝這個月夠不夠用（總覽發的）。
 - **材質**（`index.css` 的 `@layer components`）：和紙 `.glass-card`、小磚 `.r-tile`、黑漆 `.btn-ink`、透明玻璃 `.btn-glass`、浮著的薄紙 `.glass`、紙槽 `.seg`／`.field`。
   每種材質只代表一件事：漆＝會寫入資料的那一下（一個畫面除了＋號最多一個），玻璃＝其他可以按的，山吹金圈＝選中或今天，朱＝超支、刪除、印泥。

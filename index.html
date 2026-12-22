@@ -3,8 +3,8 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/png" href="icon.png" />
-  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png" />
   <!-- PWA: viewport-fit=cover 讓內容延伸到 Dynamic Island / 瀏海區域 -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <!-- PWA: iOS Home Screen App 設定 -->
@@ -22,11 +22,11 @@
   <!-- 字體：3.0 起全部使用系統字（SF Pro／SF Pro Rounded／蘋方），不再下載網路字體 -->
   <title>記帳助手</title>
   <style>
-    /* 開啟瞬間（React 還沒載入）的畫面：和 App 圖示同一種黑漆，圖示直接融進去，下面三個金點輪流亮。
+    /* 開啟瞬間（React 還沒載入）的畫面：底色就是 App 圖示邊緣的黑漆（#110000），圖示直接融進去，下面三個金點輪流亮。
        App 起來後由 App.jsx 的 .boot-veil 接手（長得一樣），慢慢掀開；要改就兩邊一起改 */
     body { margin: 0; background: #F6F0E4; }
     #pre-loader {
-      position: fixed; inset: 0; z-index: 200; background: #200703;
+      position: fixed; inset: 0; z-index: 200; background: #110000;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
     #pre-loader img { width: 160px; height: 160px; }
@@ -41,7 +41,7 @@
 <body>
   <div id="root">
     <div id="pre-loader">
-      <img src="icon.png" alt="" />
+      <img src="icon-512.png" alt="" />
       <span><i></i><i></i><i></i></span>
     </div>
   </div>

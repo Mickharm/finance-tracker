@@ -40,6 +40,9 @@ function previewManifestPlugin() {
   }
 }
 
+// 只有加到主畫面時手機才會來拿的圖示（App 自己只用 icon-512）：不放進下面的預快取，每次更新少下載約 330 KB
+const INSTALL_ONLY = /^(icon-192|icon-maskable-512|apple-touch-icon-180|favicon-48)\.png$/
+
 // GitHub Pages 對所有檔案只回 cache-control: max-age=600，超過 10 分鐘後每次開啟
 // 都得重新下載整包 JS/CSS，開啟速度因此受網路影響。這個外掛在 build 完成後產生
 // dist/sw.js：安裝時把所有產物預快取，之後開啟一律先用快取（App Shell 秒開），
@@ -66,7 +69,7 @@ function swPrecachePlugin() {
       const urls = []
       for (const f of files.sort()) {
         const rel = relative(distDir, f).split('\\').join('/')
-        if (rel === 'sw.js') continue
+        if (rel === 'sw.js' || INSTALL_ONLY.test(rel)) continue
         hash.update(rel)
         hash.update(readFileSync(f))
         // index.html 以目錄網址（BASE）為快取鍵，對應瀏覽器的 navigation request

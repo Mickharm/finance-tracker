@@ -315,29 +315,36 @@ const STAGE = { head: 32, feet: 49, stall: 200, plain: 170, tile: 16, more: 40 }
 // tile、more：把最下面幾列往下重複 40 列（60pt），苔地才會一路鋪到螢幕底
 
 // ── 什麼情況做哪個動作 ────────────────────────────────────────────────
-//   play   動作圖（pixelFrames.js 的 FRAMES）裡的哪一格；兩格以上就輪流播
-//   or     那一格還沒畫好時先用哪一格。圖補進 FRAMES 之後會自動換過去，這裡不用改
+//   play   動作圖（pixelFrames.js 的 FRAMES）裡的哪一格。有兩格的輪流播，beat 是一格停幾秒
 //   think  頭上的泡泡，有好幾個就隨便挑一個
 // daily 平常；over 這個月超支或快超支（總覽會說）；spend 記一筆成功
 const ACTS = {
   him: {
-    daily: [{ play: ['phone'], or: 'read', think: ['stock', 'bento', 'dots'] }, { play: ['read'], think: ['cash', 'house'] }],      // 滑手機、看帳本
-    over: [{ play: ['wallet'], or: 'read', think: ['bang', 'sweat'] }],                    // 倒著抖空的錢包
-    spend: { play: ['coinUp'], or: 'joy' }                                                 // 高舉一枚金幣
+    daily: [{ play: ['phone'], think: ['stock', 'bento', 'dots'] }, { play: ['read'], think: ['cash', 'house'] }],      // 滑手機、看帳本
+    over: [{ play: ['wallet'], think: ['bang', 'sweat'] }],                                                             // 看著空的錢包
+    spend: { play: ['coinUp'] }                                                                                         // 高舉一枚金幣
   },
   her: {
-    daily: [{ play: ['notebook'], or: 'read', think: ['cash', 'bag'] }, { play: ['piggy'], or: 'read', think: ['coin', 'pouch'] }],      // 在小本子上記帳、抱著存錢筒
-    over: [{ play: ['receipt'], or: 'read', think: ['bang', 'sweat'] }],                   // 拉開一長條發票嚇一跳
-    spend: { play: ['piggy'], or: 'joy' }
+    daily: [{ play: ['notebook'], think: ['cash', 'bag'] }, { play: ['piggy'], think: ['coin', 'pouch'] }],             // 在小本子上記帳、抱著存錢筒
+    over: [{ play: ['receipt'], think: ['bang', 'sweat'] }],                                                            // 看著一長條收據嚇一跳
+    spend: { play: ['piggy'] }
   },
   cat: {
-    daily: [{ play: ['coinPlay', 'coinPlay2'], or: 'paw', think: ['coin'] }, { play: ['eat', 'eat2'], or: 'sitSide', think: ['fish'] }, { play: ['box'], or: 'sitFront' }],      // 撥金幣、吃飯、坐在紙箱裡
-    spend: { play: ['maneki', 'maneki2'], or: 'paw' }                                      // 招財
+    daily: [
+      { play: ['maneki', 'maneki2'], beat: 0.5, think: ['cash'] },                                                      // 招財
+      { play: ['coinPlay', 'coinPlay2'], beat: 0.4, think: ['coin'] },                                                  // 撥金幣
+      { play: ['eat', 'eat2'], beat: 0.45, think: ['fish'] },                                                           // 吃飯
+      { play: ['box'] }                                                                                                 // 坐在紙箱裡
+    ],
+    spend: { play: ['maneki', 'maneki2'], beat: 0.5 }
   }
 }
 const OVER_ODDS = { ok: 0, warn: 0.3, over: 0.7 }      // 不夠用的時候，多常做 over 那一組
-const framesOf = (kind, act) => { const drawn = act.play.filter((name) => FRAMES[kind][name]); return drawn.length ? drawn : [act.or] }
 const any = (list) => list[Math.floor(Math.random() * list.length)]
+// 呼吸：整個人沉一格，只有最下面這幾列不動（人是膝蓋以下，貓是腳；坐在紙箱裡的時候整個箱子都不動）
+const KEEP = { him: 12, her: 12, cat: 8, box: 15 }
+// 腳下的影子有多寬（一半，格）。貓趴著玩、低頭吃、坐在紙箱裡的時候身體攤得比較開，影子也要跟著寬，才不會像浮著
+const SHADE = { him: 7, her: 7, cat: 9, standSide: 11, standTailUp: 12, box: 12, coinPlay: 16, coinPlay2: 16, eat: 16, eat2: 16 }
 
 // 記一筆成功撒的金幣：翻面的幾格（每格 70 ms，true ＝左右反過來），落到草地上變成一點光（每格 90 ms）。
 // 從撒出來到最後一點光消失，一共不超過 1.1 秒
@@ -374,7 +381,7 @@ function makeStage (canvas) {
   const half = (a) => (a.isCat ? 22 : 18)
   const goto = (a, x) => { a.tx = clamp(x, half(a) + 4, W - half(a) - 4); a.dir = a.tx >= a.x ? 1 : -1; a.state = 'walk'; a.pose = 'walk'; a.sideT = 0 }
   const jump = (a, kind = 'note') => { if (a.y === 0) a.vy = -150; if (a.isCat) a.act = null; if (a.state !== 'walk') { a.state = 'idle'; a.pose = 'stand'; a.timer = 1.4; a.sideT = 0 } say(a, kind, 1.5) }
-  const perform = (a, act, secs) => { a.state = 'act'; a.pose = 'stand'; a.sideT = 0; a.act = framesOf(a.kind, act); a.timer = secs; if (act.think) say(a, any(act.think), secs - 0.6, 0.5) }
+  const perform = (a, act, secs) => { a.state = 'act'; a.pose = 'stand'; a.sideT = 0; a.act = act; a.timer = secs; if (act.think) say(a, any(act.think), secs - 0.6, 0.5) }
 
   function buildGround () {
     const img = ART.stage
@@ -418,7 +425,7 @@ function makeStage (canvas) {
         a.x += a.dir * speed * dt; a.walkT += dt * (a.fast ? 1.9 : 1)
         if ((a.dir > 0 && a.x >= a.tx) || (a.dir < 0 && a.x <= a.tx)) {
           a.x = a.tx; a.walkT = 0; a.fast = false
-          if (a.isCat) { const k = Math.random(); if (k < 0.24) perform(a, any(ACTS.cat.daily), rnd(4, 7)); else if (k < 0.52) { a.state = 'sit'; a.pose = 'sit'; a.sitSide = Math.random() < 0.4; a.timer = rnd(3, 6.5) } else if (k < 0.74) { a.state = 'sleep'; a.pose = 'sleep'; a.timer = rnd(6, 10); say(a, 'zzz', 5.5, 0.7) } else { a.state = 'idle'; a.pose = 'stand'; a.timer = rnd(0.6, 1.8) } }
+          if (a.isCat) { const k = Math.random(); if (k < 0.5) perform(a, any(ACTS.cat.daily), rnd(5, 8)); else if (k < 0.66) { a.state = 'sit'; a.pose = 'sit'; a.sitSide = Math.random() < 0.4; a.timer = rnd(3, 6.5) } else if (k < 0.8) { a.state = 'sleep'; a.pose = 'sleep'; a.timer = rnd(6, 10); say(a, 'zzz', 5.5, 0.7) } else { a.state = 'idle'; a.pose = 'stand'; a.timer = rnd(0.6, 1.8) } }
           else if (a.want === 'bonk') {
             a.want = null; a.state = 'idle'; a.pose = 'stand'; a.dir = her.x > a.x ? 1 : -1; a.vy = -110; a.timer = 0.5     // 跳起來敲她的頭
             her.dir = -a.dir; her.sideT = 1.2; her.state = 'idle'; her.pose = 'stand'; her.act = null; her.vy = -70; say(her, 'anger', 2.4, 0.15)
@@ -432,7 +439,7 @@ function makeStage (canvas) {
         if (a.timer <= 0) {
           if (a.isCat) {
             a.act = null
-            if (!ball && Math.random() < 0.3) { a.state = 'play'; ball = { x: clamp(a.x + a.dir * 34, 20, W - 90), y: -12, vx: a.dir * 60, vy: -40, life: rnd(8, 12) } }
+            if (!ball && Math.random() < 0.2) { a.state = 'play'; ball = { x: clamp(a.x + a.dir * 34, 20, W - 90), y: -12, vx: a.dir * 60, vy: -40, life: rnd(8, 12) } }
             else { const p = Math.random() < 0.66 ? (Math.random() < 0.5 ? him : her) : null; goto(a, p ? p.x + (Math.random() < 0.5 ? -34 : 36) : rnd(30, W - 40)) }
           } else {
             const r = Math.random(); a.act = null
@@ -464,11 +471,12 @@ function makeStage (canvas) {
 
   /** 現在是哪一格動作（走路時看走到第幾步），以及這一拍有沒有吸氣。 */
   const frameOf = (a, t) => {
-    const acting = a.act && a.act[Math.floor(t * 2.5) % a.act.length]
+    const { play, beat } = a.act || {}
     if (a.isCat) {
-      if (acting) return [acting, false]
+      const breathe = Math.floor(t * 0.9 + a.ph) % 2 === 1
+      if (play) return play.length > 1 ? [play[Math.floor(t / beat) % play.length], false] : [play[0], breathe]      // 自己會動的不再加呼吸，細的地方（閉著的眼睛）才不會被切壞
       if (a.pose === 'sleep') return ['sleep', false]
-      if (a.pose === 'sit') return [a.sitSide ? 'sitSide' : 'sitFront', Math.floor(t * 0.9 + a.ph) % 2 === 1]
+      if (a.pose === 'sit') return [a.sitSide ? 'sitSide' : 'sitFront', breathe]
       if (a.state === 'walk' || a.moving) return [`walk${(Math.floor(a.walkT * 8) % 4) + 1}`, false]
       if (a.pose === 'paw') return ['paw', false]
       return [Math.floor(t * 0.6 + a.ph) % 2 ? 'standTailUp' : 'standSide', false]
@@ -476,8 +484,7 @@ function makeStage (canvas) {
     if (a.y < 0) return ['joy', false]
     if (a.state === 'walk') return [`walk${(Math.floor(a.walkT * 6.5) % 4) + 1}`, false]
     const breathe = Math.floor(t * 1.1 + a.ph) % 2 === 1
-    if (acting) return [acting, breathe]
-    return [a.sideT > 0 ? 'side' : 'front', breathe]
+    return [play ? play[0] : a.sideT > 0 ? 'side' : 'front', breathe]
   }
 
   function draw (t, sky, wash = { ground: 0.16, chars: 0.06 }) {
@@ -491,12 +498,11 @@ function makeStage (canvas) {
       const [name, breathe] = frameOf(a, t); const s = sprite(a.kind, name); if (!s) return
       const fy = A(foot)
       // 影子（三列、往右一格：光從左上來），等地面褪完色再疊上去
-      const sw = Math.round((a.isCat ? 9 : 7) * (1 + a.y / 160)); const sx = A(a.x) + 1; shadows.push([sx - sw, fy, sw * 2], [sx - sw + 1, fy + 1, sw * 2 - 2], [sx - sw + 3, fy + 2, sw * 2 - 6])
+      const sw = Math.round((SHADE[name] || SHADE[a.kind]) * (1 + a.y / 160)); const sx = A(a.x) + 1; shadows.push([sx - sw, fy, sw * 2], [sx - sw + 1, fy + 1, sw * 2 - 2], [sx - sw + 3, fy + 2, sw * 2 - 6])
       const x0 = A(a.x) - (a.dir > 0 ? s.ox : s.w - 1 - s.ox); const y0 = A(foot + a.y) - s.oy
       const img = a.dir > 0 ? s.r : s.l
       if (breathe) {
-        // 呼吸：膝蓋以上沉一格，腳不動
-        const keep = a.isCat ? 8 : 12; const cut = s.h - keep
+        const keep = KEEP[name] || KEEP[a.kind]; const cut = s.h - keep
         bx.drawImage(img, 0, cut, s.w, keep, x0, y0 + cut, s.w, keep); bx.drawImage(img, 0, 0, s.w, cut, x0, y0 + 1, s.w, cut)
       } else bx.drawImage(img, x0, y0)
       heads.push([a, y0, x0, s])
@@ -540,7 +546,7 @@ function makeStage (canvas) {
   const setMood = (m) => { mood = m in OVER_ODDS ? m : 'ok' }
   // 記一筆成功：跳起來，8 枚金幣往兩邊灑開，落地後舉著一枚；貓醒著的話，坐著舉起手（招財）
   const burst = (who = him) => {
-    who.want = null; perform(who, ACTS[who.kind].spend, 1.8); jump(who, 'coin')
+    who.want = null; jump(who, 'coin'); perform(who, ACTS[who.kind].spend, 2.6)
     for (let i = 0; i < 8; i++) coins.push({ x: who.x, y: foot - 60, vx: (i - 3.5) * 24 + rnd(-8, 8), vy: rnd(-270, -165), t: rnd(0, 0.42), deep: rnd(-6, 5), landed: false })
     if (['sit', 'idle', 'act'].includes(cat.state)) perform(cat, ACTS.cat.spend, 2.4)
   }

@@ -126,12 +126,12 @@ export const Row = ({ left, title, sub, right, rightSub, onClick, muted = false 
   </>,
 );
 
-// 還沒有資料。預設是一張卡：阿奇坐在空紙箱裡（圖還沒畫好時是在睡覺）＋一行字，action 可以再放一顆玻璃按鈕。
+// 還沒有資料。預設是一張卡：阿奇坐在空紙箱裡＋一行字，action 可以再放一顆玻璃按鈕。
 //   small  清單裡某一小段是空的：只有一行字，不放圖
 //   bare   已經在卡片或抽屜裡面了，不要再包一層卡
 export const Empty = ({ children, action, small = false, bare = false }) => (
   <div className={`${bare ? '' : 'glass-card'} flex flex-col items-center text-center px-5 ${small ? 'py-4' : 'pt-7 pb-6'}`}>
-    {!small && <Sprite who="cat" act={['box', 'sleep']} className="mb-3" />}
+    {!small && <span className="cat-seat mb-3"><Sprite who="cat" act="box" /></span>}
     <span className={`leading-snug font-medium text-slate-500 ${small ? 'text-[14px]' : 'text-[15px]'}`}>{children}</span>
     {action && <div className="mt-4">{action}</div>}
   </div>

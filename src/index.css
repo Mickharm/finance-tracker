@@ -547,6 +547,9 @@
   /* ─── 空狀態、頁內的小等待 ───────────────────────────────────────────── */
   .sprite { position: relative; display: block; flex-shrink: 0; overflow: hidden; }
   .sprite img { position: absolute; max-width: none; transform: scale(1.5); transform-origin: 0 0; image-rendering: crisp-edges; image-rendering: pixelated; }
+  /* 紙箱坐在紙上：底下兩列影子、往右一格，和舞台上的影子同一種畫法 */
+  .cat-seat { position: relative; display: block; padding-bottom: 3px; }
+  .cat-seat::after { content: ''; position: absolute; left: 7.5px; bottom: 0; width: 33px; height: 3.5px; background: rgba(122, 80, 28, 0.3); clip-path: polygon(0 0, 100% 0, 100% 57%, calc(100% - 3px) 57%, calc(100% - 3px) 100%, 3px 100%, 3px 57%, 0 57%); }
   .wait-dots { display: inline-flex; gap: 6px; }
   .wait-dots i { width: 6px; height: 6px; background: currentColor; animation: wait-dot 1.2s steps(1) infinite; }
   .wait-dots i:nth-child(2) { animation-delay: 0.2s; } .wait-dots i:nth-child(3) { animation-delay: 0.4s; }
@@ -635,7 +638,7 @@
   .pin-shake { animation: pin-shake 0.42s ease; }
 
   /* 開啟：先是和 App 圖示同色的漆（index.html 的 pre-loader），App 起來之後慢慢掀開 */
-  .boot-veil { position: fixed; inset: 0; z-index: 200; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #200703; animation: veil-off 0.45s ease 0.05s both; }
+  .boot-veil { position: fixed; inset: 0; z-index: 200; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #110000; animation: veil-off 0.45s ease 0.05s both; }
   .boot-veil img { width: 160px; height: 160px; }
   .boot-veil .wait-dots { margin-top: 4px; color: var(--gold); }
   /* 載入中的玻璃球要跟紙混色，後面墊一塊從中間往外淡掉的紙 */
