@@ -285,17 +285,17 @@
   .btn.btn-ink:disabled::after, .btn.btn-ink.off::after { box-shadow: inset 0 0 0 1px rgba(192, 150, 63, 0.5); }
 
   /* 玻璃：其他可以按的。一片透明的玻璃膠囊墊著暖白；兩層玻璃要跟底下的紙混色，
-     所以按下去是往下移 1px、變暗，不用 transform。刪除是同一片玻璃、朱色的字 */
-  .btn-glass, .btn-danger { color: var(--ink); background: rgba(255, 252, 246, 0.66); box-shadow: 0 8px 16px -12px rgba(58, 46, 38, 0.36); }
+     所以按下去是往下移 1px、變暗，不用 transform。刪除是同一片玻璃、朱色的字。
+     在卡片、抽屜裡，底下就是紙；直接放在卡片外面時底下是空的，要自己墊一塊紙色，不然會露出圖本身的橘光 */
+  .btn-glass, .btn-danger { --glass: rgba(255, 252, 246, 0.66); color: var(--ink); background: linear-gradient(var(--glass), var(--glass)), var(--under, #FBF5E8); box-shadow: 0 8px 16px -12px rgba(58, 46, 38, 0.36); }
+  .glass-card, .sheet-panel { --under: transparent; }
   .btn-danger { color: var(--color-red-700); }
   .btn-glass::before, .btn-glass::after, .btn-danger::before, .btn-danger::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; border-image-slice: 0 60 fill; border-image-width: 0 calc(var(--bh, 44px) / 2); border-image-repeat: stretch; }
   .btn-glass::before, .btn-danger::before { border-image-source: var(--pill-m); mix-blend-mode: multiply; }
   .btn-glass::after, .btn-danger::after { border-image-source: var(--pill-s); mix-blend-mode: screen; }
-  .btn-glass:active, .btn-danger:active { top: 1px; background: rgba(240, 232, 216, 0.8); }
-  .btn-glass:disabled, .btn-danger:disabled { top: 0; color: var(--ink-3); background: var(--groove); box-shadow: none; }
-  /* 卡片外面沒有紙可以混色，自己墊一塊不透明的 */
-  .sec-head .btn-glass { background: #FBF5E8; }
-  .btn-glass[aria-pressed="true"] { background: rgba(247, 233, 202, 0.86); box-shadow: inset 0 0 0 1.5px var(--mark), 0 8px 16px -12px rgba(58, 46, 38, 0.36); }
+  .btn-glass:active, .btn-danger:active { top: 1px; --glass: rgba(240, 232, 216, 0.8); }
+  .btn-glass:disabled, .btn-danger:disabled { top: 0; --glass: var(--groove); color: var(--ink-3); box-shadow: none; }
+  .btn-glass[aria-pressed="true"] { --glass: rgba(247, 233, 202, 0.86); box-shadow: inset 0 0 0 1.5px var(--mark), 0 8px 16px -12px rgba(58, 46, 38, 0.36); }
 
   /* 圓鈕：放在頁首膠囊裡的是沒有底的；單獨放的是一顆 36 的玻璃（‹ ›、小的＋、✕、鉛筆） */
   .icon-btn { position: relative; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--color-slate-700); }
