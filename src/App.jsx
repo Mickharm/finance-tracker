@@ -1,14 +1,16 @@
 import * as React from 'react';
 const { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } = React;
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
-import { collection, addDoc, query, orderBy, onSnapshot, deleteDoc, doc, setDoc, serverTimestamp, getDoc, runTransaction, where } from 'firebase/firestore';
+import { collection, addDoc, query, orderBy, onSnapshot, deleteDoc, doc, setDoc, serverTimestamp, where } from 'firebase/firestore';
 import { ChevronLeft, ChevronRight, Plus, CalendarDays, House, Settings as SettingsIcon, ChartNoAxesColumn, Wallet } from 'lucide-react';
 import { ToastProvider, useToast } from './components/Toast';
 import QuickAddSheet from './components/QuickAddSheet';
 import { ConfirmationModal, LoadingScreen } from './components/ui';
 import LockScreen from './components/LockScreen';
 import { isUnlocked } from './lib/lock';
-import { DEFAULT_SETTINGS } from './lib/constants';
+import { makeResolver } from './lib/categoryAlias';
+import { duePosts } from './lib/recurring';
+import { postMonth, useYearBook } from './lib/useYearBook';
 import { Aurora, Segmented } from './components/glass';
 import { PixelLife } from './components/pixelScene';
 import { LEDGER_ID, appId, auth, db } from './lib/firebase';
@@ -17,7 +19,6 @@ import HomeV2 from './views/HomeV2';
 import LedgerView from './views/LedgerView';
 import BudgetView from './views/BudgetView';
 import BucketAnalysis from './views/BucketAnalysis';
-import { FLEX_DEFAULT } from './lib/budget';
 import { IncomeView } from './views/IncomeView';
 import { InvestmentTabView } from './views/InvestmentTabView';
 import { MortgageView } from './views/MortgageView';
@@ -83,6 +84,7 @@ function AppContent() {
     if (viewId === 'income') { setAnalysisTab('income'); viewId = 'visualization'; }
     else if (ASSET_TABS.some(([k]) => k === viewId)) { setAssetsTab(viewId); viewId = 'assets'; }
     haptic(10);
+    if (currentView === 'settings' && viewId !== 'settings') setSelectedDate(new Date()); // 預算頁可以切到明年，離開就回到今天的月份
     setCurrentView(viewId);
   };
 
@@ -103,10 +105,6 @@ function AppContent() {
   const [incomes, setIncomes] = useState([]);
   const [salaryHistory, setSalaryHistory] = useState([]);
   const [partnerTransactions, setPartnerTransactions] = useState([]);
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  // 設定資料是否已與伺服器核對過（而非只來自本地快取）。
-  // 固定支出提醒必須等這個為 true 才能判斷，否則會拿舊快取誤跳提醒。
-  const [settingsFromServer, setSettingsFromServer] = useState(false);
 
   const [mortgageExpenses, setMortgageExpenses] = useState([]);
   const [mortgageAnalysis, setMortgageAnalysis] = useState([]);
@@ -118,7 +116,6 @@ function AppContent() {
   // Loading State Tracking
   const [loadingStates, setLoadingStates] = useState({
     auth: false,
-    settings: false,
     transactions: false,
     incomes: false,
     salaryHistory: false,
@@ -134,13 +131,20 @@ function AppContent() {
   // App Phase: 'loading' -> 'ready' (hard cut, no fade)
   const [appPhase, setAppPhase] = useState('loading');
 
-  const isDataReady = loadingStates.auth && loadingStates.settings && loadingStates.transactions;
+  // 每年一份的設定、跨年銜接、去年的記憶（見 lib/useYearBook.js）
+  const thisYear = new Date().getFullYear();
+  const book = useYearBook({ user, viewYear: selectedDate.getFullYear(), thisYear, extraYears, canBuild: appPhase === 'ready' && loadingStates.transactions });
+  const { settings, settingsOf } = book;
+  const flexMonthly = book.view.flex;
+  const settingsReady = book.now.ready && book.view.ready;
+
+  const isDataReady = loadingStates.auth && settingsReady && loadingStates.transactions;
 
   const loadingProgress = useMemo(() => {
-    const coreStates = [loadingStates.auth, loadingStates.settings, loadingStates.transactions];
+    const coreStates = [loadingStates.auth, settingsReady, loadingStates.transactions];
     const loaded = coreStates.filter(Boolean).length;
     return (loaded / coreStates.length) * 100;
-  }, [loadingStates.auth, loadingStates.settings, loadingStates.transactions]);
+  }, [loadingStates.auth, settingsReady, loadingStates.transactions]);
 
   const handleLoadingDone = useCallback(() => {
     setAppPhase('ready');
@@ -255,7 +259,7 @@ function AppContent() {
     return () => {
       Object.values(generalSubsRef.current).forEach(u => u());
       generalSubsRef.current = {};
-      Object.values(transactionSubsRef.current).forEach(u => u());
+      Object.values(transactionSubsRef.current).forEach(u => u.stop());
       transactionSubsRef.current = {};
       transactionDataPartsRef.current = {};
       Object.values(incomeSubsRef.current).forEach(u => u());
@@ -271,11 +275,16 @@ function AppContent() {
     const currentYear = new Date().getFullYear();
     // Ensure we load both selected year, current year, and any requested history
     const years = Array.from(new Set([year, currentYear, ...extraYears]));
+    const ranges = years.map(y => [y, `${y}-01-01`]);
+    // 一月頭幾天：總覽的「昨天」「這週」會看到去年底，只多讀那幾天（約 30 筆），不讀整年
+    const today = new Date();
+    if (today.getMonth() === 0 && today.getDate() < 7 && !years.includes(currentYear - 1)) ranges.push([currentYear - 1, `${currentYear - 1}-12-25`]);
 
-    years.forEach(y => {
-      if (transactionSubsRef.current[y]) return; // Skip if already subscribed
+    ranges.forEach(([y, start]) => {
+      const sub = transactionSubsRef.current[y];
+      if (sub && sub.start <= start) return; // Skip if already subscribed
+      if (sub) sub.stop(); // 原本只讀了年底幾天，現在要看整年
 
-      const start = `${y}-01-01`;
       const end = `${y}-12-31`;
       const q = query(
         collection(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'transactions'),
@@ -284,7 +293,7 @@ function AppContent() {
         orderBy('date', 'desc')
       );
 
-      transactionSubsRef.current[y] = onSnapshot(q, (snapshot) => {
+      const stop = onSnapshot(q, (snapshot) => {
         try {
           const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
           if (transactionDataPartsRef.current) {
@@ -310,14 +319,15 @@ function AppContent() {
               indices[bestIdx]++;
             }
             setTransactions(merged);
-            setLoadingStates(prev => ({ ...prev, transactions: true }));
+            if (start.endsWith('-01-01')) setLoadingStates(prev => ({ ...prev, transactions: true }));
           }
         } catch (err) {
           console.error("Merge Error:", err);
         }
       });
+      transactionSubsRef.current[y] = { start, stop };
     });
-  }, [user, selectedDate.getFullYear(), extraYears]);
+  }, [user, selectedDate.getFullYear(), extraYears, thisYear]);
 
   // 2b. Incomes Lazy Loader (same pattern as transactions)
   useEffect(() => {
@@ -346,7 +356,7 @@ function AppContent() {
         setLoadingStates(prev => ({ ...prev, incomes: true }));
       });
     });
-  }, [user, selectedDate.getFullYear(), extraYears]);
+  }, [user, selectedDate.getFullYear(), extraYears, thisYear]);
 
   const requestHistory = useCallback((year) => {
     setExtraYears(prev => {
@@ -357,123 +367,41 @@ function AppContent() {
 
 
 
-  // Settings listener - depends on year, separate from data listeners
-  useEffect(() => {
-    if (!user) return;
-
-    const viewYear = selectedDate.getFullYear();
-    const settingsRef = doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', `config_${viewYear}`);
-
-    // includeMetadataChanges: 即使資料內容和快取相同，伺服器核對完成時也會再收到
-    // 一次 fromCache=false 的快照 — 固定支出提醒靠這個訊號避免誤判
-    setSettingsFromServer(false);
-    const unsubSettings = onSnapshot(settingsRef, { includeMetadataChanges: true }, async (docSnap) => {
-      setSettingsFromServer(!docSnap.metadata.fromCache);
-      if (docSnap.exists()) {
-        setSettings(docSnap.data());
-        // Mark settings as loaded
-        setLoadingStates(prev => ({ ...prev, settings: true }));
-      } else {
-        // Migration: If config for this year doesn't exist, try to copy from config_v2 (legacy global)
-        // or just use defaults.
-        try {
-          const globalRef = doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', 'config_v2');
-          const globalSnap = await getDoc(globalRef);
-          const initialData = globalSnap.exists() ? globalSnap.data() : DEFAULT_SETTINGS;
-
-          // Initialise the new year's config
-          await setDoc(settingsRef, initialData);
-        } catch (e) {
-          console.error("Migration failed:", e);
-          setSettings(DEFAULT_SETTINGS);
-        }
-      }
-    });
-
-    return () => unsubSettings();
-  }, [user, selectedDate.getFullYear()]);
-
-  // 2.0 彈性額度：settings/budget_v2_{year}（新文件，不動正式版使用的 config_{year}）
-  const [flexMonthly, setFlexMonthly] = useState(FLEX_DEFAULT);
-  useEffect(() => {
-    if (!user) return;
-    const ref = doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', `budget_v2_${selectedDate.getFullYear()}`);
-    return onSnapshot(ref, (snap) => setFlexMonthly(Number(snap.data()?.flexMonthly) || FLEX_DEFAULT), () => {});
-  }, [user, selectedDate.getFullYear()]);
-  const handleSaveFlex = (n) => {
-    commit(setDoc(doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', `budget_v2_${selectedDate.getFullYear()}`), { flexMonthly: n, updatedAt: serverTimestamp() }, { merge: true }));
-    showToast('已更新彈性額度');
-  };
-
-  // Recurring — 每月固定支出「全自動」入帳（不跳確認視窗）：
-  // 觸發條件：檢視年份 = 今年、設定已與伺服器核對（避免快取舊狀態誤判）、
-  // 本月尚未入帳。實際寫入用 Firestore transaction 原子鎖定當月 —
-  // 多台裝置同時開啟也只會有一台成功入帳，其餘靜默跳過。
+  // Recurring — 每月固定支出「全自動」入帳（不跳確認視窗，規則見 lib/recurring.js）：
+  // 只看今年自己的設定，而且要完整、已和伺服器核對過 — 剛從去年帶過來、還沒寫進資料庫時先不入帳，
+  // 寫好之後設定會再更新一次，到時候才入帳。多台裝置同時開啟也只會有一台成功。
   const recurringRunMonthRef = useRef(''); // 本次開啟已嘗試過的月份（防重入）
+  const currentMonth = getTodayString().substring(0, 7); // 一直開著跨到下個月時，換日的更新會再檢查一次
   useEffect(() => {
-    if (!settings.monthlyGroups) return;
-    if (!settingsFromServer) return;
-    if (selectedDate.getFullYear() !== new Date().getFullYear()) return;
+    if (!book.now.complete || !book.now.fromServer) return;
 
-    const currentMonth = getTodayString().substring(0, 7);
-    if (settings.lastRecurringCheck === currentMonth) return;
-    const activeItems = (settings.recurringItems || []).filter(i => i.active);
-    if (activeItems.length === 0) return;
+    if (duePosts(book.now.config, currentMonth).length === 0) return;
     if (recurringRunMonthRef.current === currentMonth) return;
     recurringRunMonthRef.current = currentMonth;
 
-    const autoPost = async () => {
-      const currentYear = new Date().getFullYear();
-      const yearConfigRef = doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', `config_${currentYear}`);
-      const globalConfigRef = doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', 'config_v2');
-      const txCollection = collection(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'transactions');
-      try {
-        const result = await runTransaction(db, async (tx) => {
-          const snap = await tx.get(yearConfigRef);
-          if (snap.exists() && snap.data().lastRecurringCheck === currentMonth) return null; // 另一台已完成
+    postMonth(currentMonth).then((result) => {
+      if (!result) return;
+      haptic(15);
+      showToast(`已自動入帳本月固定支出 ${result.count} 筆，共 $${result.total.toLocaleString()}`);
+    }).catch((e) => {
+      // 離線或連線不穩：這次先跳過，允許下一次設定同步時重試
+      console.warn('Auto recurring post failed (will retry):', e);
+      recurringRunMonthRef.current = '';
+    });
+  }, [book.now, currentMonth, showToast]);
 
-          let total = 0;
-          for (const item of activeItems) {
-            const day = parseInt(item.day || 1, 10);
-            const [y, m] = currentMonth.split('-').map(Number);
-            const daysInMonth = new Date(y, m, 0).getDate();
-            const finalDate = `${currentMonth}-${String(Math.min(day, daysInMonth)).padStart(2, '0')}`;
-            tx.set(doc(txCollection), {
-              amount: Number(item.amount),
-              type: 'monthly',
-              group: item.group,
-              category: item.category,
-              note: item.name,
-              date: finalDate,
-              payer: item.payer || 'myself',
-              createdAt: serverTimestamp()
-            });
-            total += Number(item.amount);
-          }
-          tx.set(yearConfigRef, { lastRecurringCheck: currentMonth }, { merge: true });
-          tx.set(globalConfigRef, { lastRecurringCheck: currentMonth }, { merge: true });
-          return { count: activeItems.length, total };
-        });
-
-        if (result) {
-          haptic(15);
-          showToast(`已自動入帳本月固定支出 ${result.count} 筆，共 $${result.total.toLocaleString()}`);
-        }
-      } catch (e) {
-        // 離線或連線不穩：這次先跳過，允許下一次設定同步時重試
-        console.warn('Auto recurring post failed (will retry):', e);
-        recurringRunMonthRef.current = '';
-      }
-    };
-    autoPost();
-  }, [settings, settingsFromServer, selectedDate, showToast]);
-
-  const handleSaveRecurring = (items) => {
-    const year = selectedDate.getFullYear();
-    const updates = { recurringItems: items };
-    commit(setDoc(doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', `config_${year}`), updates, { merge: true }));
-    commit(setDoc(doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', 'config_v2'), updates, { merge: true }));
+  // 預算設定頁的儲存（存到正在看的那一年）。那一年的設定還沒寫過時，要連上網路把前一年的整份
+  // 帶過來一起寫，真的寫好了才說「已更新」
+  const saveYear = (change, message) => {
+    const job = book.save(selectedDate.getFullYear(), change);
+    if (book.view.complete) { commit(job); showToast(message); return; }
+    job.then(() => showToast(message)).catch((e) => {
+      console.warn('Year settings save failed:', e.message);
+      showToast(`沒有存到。第一次存 ${selectedDate.getFullYear()} 年的設定要連上網路`, 'error');
+    });
   };
+  const handleSaveFlex = (n) => saveYear({ flex: n }, '已更新彈性額度');
+  const handleSaveRecurring = (items) => saveYear({ patch: { recurringItems: items } }, '已更新固定支出');
 
 
   // --- Action Wrapper ---
@@ -504,8 +432,18 @@ function AppContent() {
   const requestDelete = (message, action) => requestConfirmation({ message, title: '確認刪除', confirmText: '刪除', confirmColor: 'bg-rose-500', onConfirm: action });
 
   // --- Handlers ---
+  // 記帳抽屜用「那筆紀錄那一年」的分類（元旦編輯去年底的紀錄，看到的是去年的標籤）
+  const quickYear = Number(String(quickAdd?.edit?.date || quickAdd?.date || getTodayString()).slice(0, 4));
+  const quickSettings = useMemo(() => settingsOf(quickYear), [settingsOf, quickYear]);
+  // 在抽屜裡把日期改到另一年：分類換成那一年的名稱再存。編輯時沒動分類和年份的就原樣保留
+  const withYearLabels = (tx, edit) => {
+    const year = String(tx.date).slice(0, 4);
+    if (edit && edit.type === tx.type && edit.category === tx.category && String(edit.date).slice(0, 4) === year) return tx;
+    return { ...tx, ...makeResolver(settingsOf(Number(year)))(tx) };
+  };
   // 記帳抽屜送出：新增，或編輯既有紀錄（整筆覆寫，取消的餐別／一起吃會一併移除）
-  const handleQuickSave = (tx, { keepOpen = false, noSpend = false, edit = null } = {}) => {
+  const handleQuickSave = (raw, { keepOpen = false, noSpend = false, edit = null } = {}) => {
+    const tx = withYearLabels(raw, edit);
     if (edit) {
       withSubmission(async () => {
         const { id, ...rest } = edit;
@@ -544,15 +482,7 @@ function AppContent() {
     commit(addDoc(collection(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'stock_goals'), { year: nextYear, roi: 0, firstrade: 0, ib: 0, withdrawal: 0, createdAt: serverTimestamp() }));
   };
   const handleDeleteStockGoalYear = (id) => requestDelete('確定刪除此年份的存股計畫？', () => commit(deleteDoc(doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'stock_goals', id))));
-  const updateSettings = (newGroups, type) => {
-    const newSettings = { ...settings };
-    if (type === 'monthly') newSettings.monthlyGroups = newGroups;
-    else newSettings.annualGroups = newGroups;
-
-    // Write to the currently selected year's config
-    const viewYear = selectedDate.getFullYear();
-    commit(setDoc(doc(db, 'artifacts', appId, 'ledgers', LEDGER_ID, 'settings', `config_${viewYear}`), newSettings));
-  };
+  const updateSettings = (newGroups, type) => saveYear({ patch: type === 'monthly' ? { monthlyGroups: newGroups } : { annualGroups: newGroups } }, '已更新分類');
 
   // 總覽右上角切換月份（用每月 1 號計算，避免 31 號跳過小月）
   const handleDateNavigate = (direction) => { setSelectedDate(new Date(selectedDate.getFullYear(), selectedDate.getMonth() + direction, 1)); };
@@ -566,7 +496,8 @@ function AppContent() {
       if (today !== lastActiveDayRef.current) { lastActiveDayRef.current = today; setSelectedDate(new Date()); }
     };
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    const timer = setInterval(onVisible, 60000); // 開著跨過午夜也要換到新的一天（跨年時還要換到新的一年）
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
   useLayoutEffect(() => {
@@ -649,12 +580,16 @@ function AppContent() {
             {currentView === 'settings' && (
               <BudgetView
                 year={selectedDate.getFullYear()}
+                thisYear={thisYear}
+                onYearChange={(y) => setSelectedDate(y === thisYear ? new Date() : new Date(y, y > thisYear ? 0 : 11, 1))}
+                loaded={book.view.loaded}
+                carriedFrom={book.view.carriedFrom}
                 settings={settings}
                 flexMonthly={flexMonthly}
                 transactions={transactions}
                 onSaveFlex={handleSaveFlex}
-                onSaveGroups={(g, type) => { updateSettings(g, type); showToast('已更新分類'); }}
-                onSaveRecurring={(items) => { handleSaveRecurring(items); showToast('已更新固定支出'); }}
+                onSaveGroups={updateSettings}
+                onSaveRecurring={handleSaveRecurring}
                 requestDelete={requestDelete}
                 requestConfirmation={requestConfirmation}
               />
@@ -720,7 +655,7 @@ function AppContent() {
             <QuickAddSheet
               key={quickAdd.edit?.id || 'new'}
               transactions={transactions}
-              settings={settings}
+              settings={quickSettings}
               initialDate={quickAdd.date}
               editing={quickAdd.edit || null}
               isSubmitting={isSubmitting}

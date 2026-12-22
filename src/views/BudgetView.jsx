@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Sparkles, Smartphone, Check, KeyRound, LockKeyhole } from 'lucide-react';
+import { Sparkles, Smartphone, Check, KeyRound, LockKeyhole, X } from 'lucide-react';
 import { lockDevice } from '../lib/lock';
-import { budgetPlan, FLEX_DEFAULT } from '../lib/budget';
-import { backtestClassifier, getDevicePayer, setDevicePayer } from '../lib/quickAdd';
+import { budgetPlan, categoryUsage, isRecurringOn, monthlyAllocation } from '../lib/budget';
+import { buildMemory, flexAverage, memoryTotals } from '../lib/yearMemory';
+import { getTodayString } from '../lib/utils';
+import { backtestClassifier, getDevicePayer, setDevicePayer, FOOD_CATEGORY } from '../lib/quickAdd';
 import { fmt, PEOPLE } from '../lib/format';
 import { getGeminiKey, setGeminiKey, backtestGemini } from '../lib/gemini';
 import CategoryIcon from '../components/CategoryIcon';
@@ -23,45 +25,94 @@ const addCat = (groups, name, budget) => {
   g.items.push({ name, budget: Number(budget) || 0 });
   return next;
 };
-const updateCat = (groups, group, oldName, patch) => (groups || []).map((g) => (g.name !== group ? g : { ...g, items: g.items.map((i) => (i.name === oldName ? { ...i, ...patch } : i)) }));
+// 改名時記下舊名（was），去年用舊名記的紀錄才對得到（見 lib/categoryAlias.js）
+const updateCat = (groups, group, oldName, patch) => (groups || []).map((g) => (g.name !== group ? g : {
+  ...g,
+  items: g.items.map((i) => (i.name !== oldName ? i : { ...i, ...patch, ...(patch.name !== oldName ? { was: [...new Set([...(i.was || []), oldName])] } : {}) })),
+}));
 const removeCat = (groups, group, name) => (groups || [])
   .map((g) => (g.name !== group ? g : { ...g, items: g.items.filter((i) => i.name !== name) }))
   .filter((g) => g.items.length > 0);
 
+// 一列的小字分成幾段：真的放不下時整段換到下一行，金額不會被截掉
+const Parts = ({ items }) => (
+  <span className="whitespace-normal">{items.map((x, i) => <span key={i} className="inline-block">{x}{i < items.length - 1 ? '・' : ''}</span>)}</span>
+);
+// 窄螢幕（iPhone SE）省略的字
+const Wide = ({ children }) => <span className="max-[389px]:hidden">{children}</span>;
+
+// 起訖月的寫法：和正在看的同一年只寫月份
+const monthText = (ym, year) => `${String(ym).startsWith(`${year}-`) ? '' : `${Number(String(ym).slice(0, 4))} 年 `}${Number(String(ym).slice(5, 7))} 月`;
+
+// 和前一年比：看今年時用去年的記憶；看明年時，前一年就是今年，直接用今年的紀錄（平均只算過完的月份）
+const lastYearOf = (transactions, settings, year, thisYear) => {
+  if (year === thisYear) return settings.memory ? { year: year - 1, all: settings.memory, whole: settings.memory, until: 12 } : null;
+  if (year !== thisYear + 1) return null;
+  const cfg = settings.byYear?.[thisYear] || settings;
+  const month = getTodayString().slice(0, 7);
+  const mine = transactions.filter((t) => String(t.date || '').startsWith(`${thisYear}-`));
+  return { year: thisYear, all: buildMemory(mine, cfg, thisYear), whole: buildMemory(mine.filter((t) => t.date.slice(0, 7) < month), cfg, thisYear), until: Number(month.slice(5)) - 1 };
+};
+
 // 分類抽屜（新增／修改／刪除）。名稱只在「還沒有任何紀錄」時能改，避免舊紀錄對不上
-const CategorySheet = ({ initial, usedCount, existing, onSave, onDelete, onClose }) => {
+const CategorySheet = ({ initial, yearName, usedCount, existing, fixed = 0, hint, onSave, onDelete, onClose }) => {
+  const annual = initial.type === 'annual';
   const [name, setName] = useState(initial.name || '');
-  const [budget, setBudget] = useState(initial.type === 'annual' ? initial.budget ?? '' : '');
+  const [budget, setBudget] = useState(initial.budget || '');
   const isNew = !initial.name;
-  const canRename = isNew || usedCount === 0;
+  const isMeal = !annual && initial.name === FOOD_CATEGORY;
+  const canRename = isNew || (usedCount === 0 && !isMeal);
   const clash = name.trim() && name.trim() !== initial.name && existing.includes(name.trim());
+  const flex = (Number(budget) || 0) - fixed;
   return (
-    <Sheet title={isNew ? (initial.type === 'annual' ? '新增年度項目' : '新增分類') : name} onClose={onClose}
+    <Sheet title={isNew ? (annual ? '新增年度項目' : '新增分類') : name} onClose={onClose}
       submitDisabled={!name.trim() || clash} onSubmit={() => onSave(name.trim(), Number(budget) || 0)}
       onDelete={!isNew ? onDelete : undefined}>
       <Field label="名稱">
-        <TextInput value={name} onChange={setName} disabled={!canRename} autoFocus={isNew} placeholder={initial.type === 'annual' ? '例如：車險' : '例如：寵物'} />
+        <TextInput value={name} onChange={setName} disabled={!canRename} autoFocus={isNew} placeholder={annual ? '例如：車險' : '例如：寵物'} />
         {clash && <div className="text-[13px] text-red-700 mt-1.5">已經有這個名稱了</div>}
-        {!canRename && <div className="text-xs text-slate-500 mt-1.5">今年已有 {usedCount} 筆紀錄用這個分類，名稱不能改。</div>}
+        {!canRename && <div className="text-xs text-slate-500 mt-1.5">{isMeal ? '午餐、晚餐的選項跟著這個分類，名稱不能改。' : `${yearName}已有 ${usedCount} 筆紀錄用這個分類，名稱不能改。`}</div>}
       </Field>
-      {initial.type === 'annual' && <Field label="一年的預算"><MoneyInput value={budget} onChange={setBudget} /></Field>}
+      <Field label={annual ? '一年的預算' : '每月參考金額'}>
+        <MoneyInput value={budget} onChange={setBudget} />
+        {!annual && fixed > 0 && <div className="text-xs text-slate-500 mt-2">{flex >= 0 ? `裡面有固定支出 ${fmt(fixed)}，其餘 ${fmt(flex)} 算在彈性額度。` : `固定支出就有 ${fmt(fixed)}，比這個金額多 ${fmt(-flex)}。`}</div>}
+        {hint && <div className="text-xs text-slate-500 mt-2">{hint}</div>}
+      </Field>
       {!isNew && usedCount > 0 && <p className="text-xs text-slate-500">刪除後，舊紀錄還會保留原本的分類名稱。</p>}
     </Sheet>
   );
 };
 
+// 選月份（可以清空）：畫面上顯示自己的字，點下去開系統的月份選擇器
+const MonthPick = ({ label, value, empty, year, onChange }) => (
+  <Field label={label}>
+    <div className="field field-row relative h-[45px]">
+      <span className={`flex-1 min-w-0 truncate text-[15px] ${value ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{value ? monthText(value, year) : empty}</span>
+      <input type="month" value={value || ''} aria-label={label} className="absolute inset-0 w-full h-full opacity-0"
+        onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* 不支援的瀏覽器點了本來就會開 */ } }}
+        onChange={(e) => { if (/^(\d{4}-\d{2})?$/.test(e.target.value)) onChange(e.target.value); }} />
+      {value && <button type="button" onClick={() => onChange('')} className="icon-btn !w-7 !h-7 relative shrink-0 -mr-1.5 text-slate-400" aria-label={`清除${label}`}><X className="w-4 h-4" strokeWidth={2.4} /></button>}
+    </div>
+  </Field>
+);
+
 // 固定支出抽屜：每月自動入帳的項目
-const FixedSheet = ({ initial, monthlyCats, onSave, onDelete, onClose }) => {
+const FixedSheet = ({ initial, year, monthlyCats, onSave, onDelete, onClose }) => {
   const [f, setF] = useState(() => {
     const base = { name: '', day: '1', payer: 'myself', active: true, ...initial };
     return { ...base, amount: initial.amount === undefined || initial.amount === '' ? '' : Number(initial.amount) };
   });
   const set = (patch) => setF((p) => ({ ...p, ...patch }));
   const catKey = f.category ? `${f.group}|${f.category}` : '';
-  const ok = f.name.trim() && Number(f.amount) > 0 && f.category;
+  const backwards = !!f.from && !!f.until && f.until < f.from;
+  const ok = f.name.trim() && Number(f.amount) > 0 && f.category && !backwards;
+  const submit = () => {
+    const { from, until, ...rest } = f; // 沒設起訖月就不留空的欄位
+    onSave({ ...rest, ...(from ? { from } : {}), ...(until ? { until } : {}), id: initial.id || String(Date.now()), name: f.name.trim(), amount: Number(f.amount), day: String(Math.min(31, Math.max(1, Number(f.day) || 1))) });
+  };
   return (
     <Sheet title={initial.id ? '修改固定支出' : '新增固定支出'} onClose={onClose} submitDisabled={!ok}
-      onSubmit={() => onSave({ ...f, name: f.name.trim(), amount: Number(f.amount), day: String(Math.min(31, Math.max(1, Number(f.day) || 1))) })}
+      onSubmit={submit}
       onDelete={initial.id ? onDelete : undefined}>
       <Field label="名稱（也是自動入帳時的備註）">
         <TextInput value={f.name} onChange={(name) => set({ name })} autoFocus={!initial.id} placeholder="例如：房貸、電信費" />
@@ -70,6 +121,13 @@ const FixedSheet = ({ initial, monthlyCats, onSave, onDelete, onClose }) => {
       <div className="grid grid-cols-2 gap-3">
         <SmallInput label="每月幾號入帳" inputMode="numeric" value={f.day} onChange={(e) => set({ day: e.target.value.replace(/[^\d]/g, '').slice(0, 2) })} suffix="號" />
         <Field label="狀態"><Seg size="lg" options={[[true, '啟用'], [false, '暫停']]} value={!!f.active} onChange={(active) => set({ active })} /></Field>
+      </div>
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <MonthPick label="從幾月開始" empty="不限" year={year} value={f.from} onChange={(from) => set({ from })} />
+          <MonthPick label="到幾月為止" empty="不限" year={year} value={f.until} onChange={(until) => set({ until })} />
+        </div>
+        {backwards && <div className="text-[13px] text-red-700 mt-1.5">結束的月份比開始的早</div>}
       </div>
       <Field label="記在誰名下"><PersonPick value={f.payer === 'partner' ? 'partner' : 'myself'} onChange={(payer) => set({ payer })} /></Field>
       <Field label="分類">
@@ -147,9 +205,10 @@ const GeminiPanel = ({ transactions, settings, year }) => {
 const BucketTitle = ({ tone, children }) => <span className="flex items-center gap-2"><Dot tone={tone} />{children}</span>;
 const Hint = ({ children }) => <p className="text-xs text-slate-500 px-2 -mt-1 mb-2.5 leading-relaxed">{children}</p>;
 
-// 3.0 預算設定：總預算 → 彈性 → 固定 → 年度 → 每月分類 → 分類準確度 → 這支手機
-const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onSaveGroups, onSaveRecurring, requestDelete, requestConfirmation }) => {
-  const plan = budgetPlan(settings, flexMonthly);
+// 3.0 預算設定：（切年份）→ 總預算 → 彈性 → 固定 → 年度 → 每月分類 → 分類準確度 → 這支手機
+// carriedFrom：這一年的設定還沒存過，畫面上是從哪一年帶過來的；loaded：這一年的設定讀到了沒
+const BudgetView = ({ year, thisYear, onYearChange, loaded, carriedFrom, settings, flexMonthly, transactions, onSaveFlex, onSaveGroups, onSaveRecurring, requestDelete, requestConfirmation }) => {
+  const plan = budgetPlan(settings, flexMonthly, { year });
   const [flexDraft, setFlexDraft] = useState(null);
   const [bt, setBt] = useState(null);
   const [devicePayer, setDp] = useState(getDevicePayer());
@@ -158,16 +217,23 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
   const monthlyCats = useMemo(() => flatCats(settings.monthlyGroups, 'monthly'), [settings.monthlyGroups]);
   const annualCats = useMemo(() => flatCats(settings.annualGroups, 'annual'), [settings.annualGroups]);
   const recurring = settings.recurringItems || [];
-  const usage = useMemo(() => {
-    const m = new Map();
-    for (const t of transactions) {
-      if (!String(t.date || '').startsWith(`${year}-`)) continue;
-      const k = `${t.type === 'annual' ? 'annual' : 'monthly'}|${t.group}|${t.category}`;
-      m.set(k, (m.get(k) || 0) + 1);
-    }
-    return m;
-  }, [transactions, year]);
-  const usedOf = (c) => usage.get(`${c.type}|${c.group}|${c.name}`) || 0;
+
+  // 這一年用了多少、前一年花了多少（都換成這一年的分類名稱再比）
+  const usage = useMemo(() => categoryUsage(transactions, settings, year), [transactions, settings, year]);
+  const usedOf = (c) => usage.get(`${c.type}|${c.name}`) || { n: 0, sum: 0 };
+  const last = useMemo(() => lastYearOf(transactions, settings, year, thisYear), [transactions, settings, year, thisYear]);
+  const lastSums = useMemo(() => (last ? { all: memoryTotals(last.all, settings), whole: memoryTotals(last.whole, settings) } : null), [last, settings]);
+  const lastSpent = (c) => lastSums?.all.get(`${c.type}|${c.name}`)?.sum || 0;
+  const lastMonthly = (c) => (last?.whole.months ? (lastSums.whole.get(`${c.type}|${c.name}`)?.sum || 0) / last.whole.months : 0);
+  const lastFlex = last ? flexAverage(last.whole) : null;
+  const thisName = year === thisYear ? '今年' : `${year} 年`;
+  const lastName = year === thisYear ? '去年' : `${year - 1} 年`;
+
+  const allocation = useMemo(() => monthlyAllocation(settings), [settings]);
+  const fixedIn = (c) => allocation.rows.find((r) => r.category === c.name)?.fixed || 0;
+  const flexGap = allocation.flex - plan.flex;
+
+  const changeYear = (y) => { setFlexDraft(null); setBt(null); setSheet(null); onYearChange(y); };
 
   const saveFlex = () => {
     const n = Number(String(flexDraft).replace(/,/g, ''));
@@ -178,8 +244,7 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
   const groupsOf = (type) => (type === 'annual' ? settings.annualGroups : settings.monthlyGroups);
   const saveCat = (c, name, budget) => {
     const groups = groupsOf(c.type);
-    const next = c.name ? updateCat(groups, c.group, c.name, c.type === 'annual' ? { name, budget } : { name }) : addCat(groups, name, budget);
-    onSaveGroups(next, c.type);
+    onSaveGroups(c.name ? updateCat(groups, c.group, c.name, { name, budget }) : addCat(groups, name, budget), c.type);
     setSheet(null);
   };
   const deleteCat = (c) => {
@@ -187,22 +252,45 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
     requestDelete(`刪除「${c.name}」這個分類？`, () => onSaveGroups(removeCat(groupsOf(c.type), c.group, c.name), c.type));
   };
   const saveFixed = (item) => {
-    onSaveRecurring(item.id ? recurring.map((r) => (r.id === item.id ? item : r)) : [...recurring, { ...item, id: Date.now().toString() }]);
+    onSaveRecurring(recurring.some((r) => r.id === item.id) ? recurring.map((r) => (r.id === item.id ? item : r)) : [...recurring, item]);
     setSheet(null);
   };
   const deleteFixed = (item) => {
     setSheet(null);
     requestDelete(`刪除固定支出「${item.name}」？之後不會再自動入帳。`, () => onSaveRecurring(recurring.filter((r) => r.id !== item.id)));
   };
+  const fixedNote = (i) => [
+    `每月 ${i.day || 1} 號`, i.category, i.payer === 'partner' ? '佳欣' : '士程',
+    ...(i.from ? [`${monthText(i.from, year)}起`] : []), ...(i.until ? [`到 ${monthText(i.until, year)}`] : []), ...(i.active ? [] : ['暫停中']),
+  ];
 
   const parts = [
-    { key: 'fixed', label: '固定 × 12', value: plan.fixed * 12, tone: 'indigo' },
+    { key: 'fixed', label: plan.ranged ? '固定（全年）' : '固定 × 12', value: plan.fixedYear, tone: 'indigo' },
     { key: 'flex', label: '彈性 × 12', value: plan.flex * 12, tone: 'emerald' },
     { key: 'annual', label: '年度', value: plan.annual, tone: 'amber' },
   ];
+  const yearOptions = [...new Set([Math.min(year, thisYear), thisYear, thisYear + 1])].map((y) => [y, `${y} 年`]);
+  const yearSwitch = <Seg size="lg" options={yearOptions} value={year} onChange={changeYear} />;
+  if (!loaded) {
+    return (
+      <div className="space-y-6">
+        {yearSwitch}
+        <p className="text-[13px] text-slate-500 text-center py-10">正在讀取 {year} 年的設定…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 stagger">
+      <div>
+        {yearSwitch}
+        {carriedFrom && (
+          <p className="text-[13px] text-slate-600 px-2 mt-3 leading-relaxed">
+            {year > thisYear ? `從 ${carriedFrom} 年帶過來，儲存後才會生效。改任何一項都會把整份存成 ${year} 年的設定。` : `從 ${carriedFrom} 年帶過來，連上網路後會自動存好。`}
+          </p>
+        )}
+      </div>
+
       <Hero label={`${year} 年總預算`} amount={plan.yearTotal} id="budget-year">
         <StackTube height={12} parts={parts} />
         <div className="grid grid-cols-3 gap-2 mt-4">
@@ -227,7 +315,7 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
             </div>
             {flexDraft !== null && <button type="button" onClick={saveFlex} className="btn btn-ink px-5 h-[52px] text-[15px] shrink-0">儲存</button>}
           </div>
-          <p className="text-xs text-slate-500 mt-2.5">預設 {fmt(FLEX_DEFAULT)}：2026 年實際彈性支出月均約 $18,400，再加約兩成緩衝。</p>
+          {lastFlex !== null && <p className="text-xs text-slate-500 mt-2.5">{last.year} 年平均每月 {fmt(lastFlex)}{last.until < 12 ? `（1 到 ${last.until} 月）` : ''}</p>}
         </div>
       </Section>
 
@@ -237,9 +325,9 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
         {recurring.length === 0 ? <Empty>還沒有固定支出</Empty> : (
           <Divided>
             {recurring.map((i) => (
-              <Row key={i.id || i.name} muted={!i.active}
+              <Row key={i.id || i.name} muted={!isRecurringOn(i, plan.ym)}
                 left={<CategoryIcon category={i.category} group={i.group} type="monthly" size="sm" />}
-                title={String(i.name).trim()} sub={`每月 ${i.day || 1} 號・${i.category}・${i.payer === 'partner' ? '佳欣' : '士程'}${i.active ? '' : '・暫停中'}`}
+                title={String(i.name).trim()} sub={<Parts items={fixedNote(i)} />}
                 right={fmt(Number(i.amount) || 0)} onClick={() => setSheet({ kind: 'fixed', initial: i })} />
             ))}
           </Divided>
@@ -251,27 +339,51 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
         <Hint>一年一次或不定期的支出，不會擠進某個月的進度條。點一列改金額。</Hint>
         {annualCats.length === 0 ? <Empty>還沒有年度項目</Empty> : (
           <Divided>
-            {annualCats.map((c) => (
-              <Row key={`${c.group}|${c.name}`} left={<CategoryIcon category={c.name} group={c.group} type="annual" size="sm" />}
-                title={c.name} sub={usedOf(c) ? `今年 ${usedOf(c)} 筆` : '今年還沒用到'} right={fmt(c.budget)} onClick={() => setSheet({ kind: 'cat', initial: c })} />
-            ))}
+            {annualCats.map((c) => {
+              const used = usedOf(c).sum;
+              const spent = [
+                ...(lastSpent(c) ? [`${lastName} ${fmt(lastSpent(c))}`] : []),
+                ...(year <= thisYear ? [used ? <>{thisName}<Wide>已用</Wide> {fmt(used)}</> : year < thisYear ? `${thisName}沒有用到` : '今年還沒用到'] : []),
+              ];
+              return (
+                <Row key={`${c.group}|${c.name}`} left={<CategoryIcon category={c.name} group={c.group} type="annual" size="sm" />}
+                  title={c.name} sub={<Parts items={spent.length ? spent : [`${lastName}沒有紀錄`]} />} right={fmt(c.budget)} rightSub={used > c.budget && <span className="text-red-700">超過 {fmt(used - c.budget)}</span>}
+                  onClick={() => setSheet({ kind: 'cat', initial: c })} />
+              );
+            })}
           </Divided>
         )}
       </Section>
 
-      <Section title="每月分類" extra={<AddButton label="新增分類" onClick={() => setSheet({ kind: 'cat', initial: { type: 'monthly' } })} />}>
-        <Hint>記帳時自動分類用的清單。花多少都算在彈性（或固定）裡，不再各自有預算。</Hint>
-        <div className="flex flex-wrap gap-2">
-          {monthlyCats.map((c) => (
-            <button key={`${c.group}|${c.name}`} type="button" onClick={() => setSheet({ kind: 'cat', initial: c })} className="chip !p-1 !pr-3">
-              <CategoryIcon category={c.name} group={c.group} type="monthly" size="xs" />{c.name}
-              {usedOf(c) > 0 && <span className="font-num text-slate-400 font-semibold tabular-nums">{usedOf(c)}</span>}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-slate-400 px-2 mt-3">數字是今年用這個分類記了幾筆。</p>
+      <Section title="每月分類"
+        extra={<span className="flex items-center gap-2.5"><span className="font-num text-[13px] font-bold tabular-nums text-slate-500">彈性合計 {fmt(allocation.flex)}</span><AddButton label="新增分類" onClick={() => setSheet({ kind: 'cat', initial: { type: 'monthly' } })} /></span>}>
+        <Hint>右邊是一個月的參考金額（含固定支出），只用來分配彈性額度，不會各自算超支。點一列改金額。</Hint>
+        {allocation.flex > 0 && flexGap !== 0 && (
+          <div className="px-2 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-xs text-slate-600">各分類的彈性合計比每月額度{flexGap > 0 ? '多' : '少'} <b className="font-num">{fmt(Math.abs(flexGap))}</b></span>
+            <button type="button" onClick={() => onSaveFlex(Math.round(allocation.flex))} className="chip chip-sm">把每月額度改成這個合計</button>
+          </div>
+        )}
+        <Divided>
+          {monthlyCats.map((c) => {
+            const spent = [
+              ...(year <= thisYear ? [`${thisName} ${usedOf(c).n} 筆`] : []),
+              ...(lastMonthly(c) ? [<>{lastName}<Wide>平均</Wide>每月 {fmt(lastMonthly(c))}</>] : []),
+            ];
+            return (
+              <Row key={`${c.group}|${c.name}`} left={<CategoryIcon category={c.name} group={c.group} type="monthly" size="sm" />}
+                title={c.name} sub={<Parts items={spent.length ? spent : [`${lastName}沒有紀錄`]} />}
+                right={c.budget ? fmt(c.budget) : <span className="text-slate-400">未設定</span>}
+                rightSub={fixedIn(c) > 0 && <span className="text-slate-500">{fixedIn(c) >= c.budget ? '固定支出' : `含固定 ${fmt(fixedIn(c))}`}</span>}
+                onClick={() => setSheet({ kind: 'cat', initial: c })} />
+            );
+          })}
+        </Divided>
       </Section>
 
+      {/* 下面這幾項和年份無關，只在看今年時顯示 */}
+      {year === thisYear && (
+      <>
       <Section title={<span className="flex items-center gap-2"><Sparkles className="w-[18px] h-[18px] text-slate-400" />自動分類準確度</span>}>
         <div className="glass-card r-tile p-4">
           <p className="text-[13px] text-slate-500 leading-relaxed">拿今年每一筆有備註的紀錄，假裝還沒記過它，看自動分類會給什麼，再和你們實際選的比對。</p>
@@ -318,14 +430,18 @@ const BudgetView = ({ year, settings, flexMonthly, transactions, onSaveFlex, onS
           <LockKeyhole className="w-4 h-4" strokeWidth={2.2} />鎖上這台裝置
         </button>
       </Section>
+      </>
+      )}
 
       {sheet?.kind === 'cat' && (
-        <CategorySheet key={`${sheet.initial.type}|${sheet.initial.group}|${sheet.initial.name}`} initial={sheet.initial} usedCount={sheet.initial.name ? usedOf(sheet.initial) : 0}
+        <CategorySheet key={`${sheet.initial.type}|${sheet.initial.group}|${sheet.initial.name}`} initial={sheet.initial} yearName={thisName} usedCount={sheet.initial.name ? usedOf(sheet.initial).n : 0}
           existing={(sheet.initial.type === 'annual' ? annualCats : monthlyCats).map((c) => c.name)}
+          fixed={sheet.initial.type === 'monthly' && sheet.initial.name ? fixedIn(sheet.initial) : 0}
+          hint={!last || !sheet.initial.name ? null : sheet.initial.type === 'annual' ? (lastSpent(sheet.initial) ? `${last.year} 年花了 ${fmt(lastSpent(sheet.initial))}。` : null) : (lastMonthly(sheet.initial) ? `${last.year} 年平均每月 ${fmt(lastMonthly(sheet.initial))}。` : null)}
           onSave={(name, budget) => saveCat(sheet.initial, name, budget)} onDelete={() => deleteCat(sheet.initial)} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'fixed' && (
-        <FixedSheet key={sheet.initial.id || 'new'} initial={sheet.initial} monthlyCats={monthlyCats}
+        <FixedSheet key={sheet.initial.id || 'new'} initial={sheet.initial} year={year} monthlyCats={monthlyCats}
           onSave={saveFixed} onDelete={() => deleteFixed(sheet.initial)} onClose={() => setSheet(null)} />
       )}
     </div>
