@@ -32,6 +32,8 @@ finance-tracker/
 │   ├── manifest.webmanifest  # PWA manifest（含 shortcuts 主畫面捷徑）
 │   └── icon-*.png …         # App 圖示（玻璃球裡的阿奇，黑漆底）；maskable 四周留得比較多，給會裁圖示的手機用
 ├── .github/workflows/deploy.yml  # push main → build → GitHub Pages
+├── tests/                  # 單元測試（npm test）：分類對照、跨年、固定支出入帳、三桶
+├── tools/                  # set-pin.mjs 設定開啟密碼；ledger-sheet/Code.gs 是 Google 試算表的自動更新
 └── src/
     ├── main.jsx            # React 掛載 + Service Worker 註冊/更新流程
     ├── App.jsx             # AppContent：全域 state、Firestore 訂閱、所有寫入 handler、
@@ -39,13 +41,26 @@ finance-tracker/
     ├── index.css           # Tailwind 進入點 + 5.0 設計系統（色票、和紙、漆、玻璃、動畫）
     ├── assets/art/         # 畫好的圖：風景、天空、鹿、人物、頭像、圖示、材質（和英文 App 同一批）
     ├── lib/
-    │   ├── firebase.js     # Firebase 初始化；匯出 auth, db, appId, LEDGER_ID
-    │   ├── constants.js    # GLASS_CARD/GLASS_INPUT 玻璃樣式、COLOR_VARIANTS 主題色、
-    │   │                   # DEFAULT_SETTINGS、INCOME_CATEGORIES、選單定義
+    │   ├── firebase.js     # Firebase 初始化；匯出 auth, db, appId, LEDGER_ID（專案設定在 firebaseConfig.js）
+    │   ├── constants.js    # 持股分組的配色 COLOR_VARIANTS、DEFAULT_SETTINGS、INCOME_CATEGORIES
     │   ├── utils.js        # 日期工具、evalArithmetic 計算機、haptic、股價快取、千分位
+    │   ├── format.js       # 數字格式（fmt、fmtSigned、pct、short 萬/億）與兩人設定 PEOPLE
+    │   │   ── 預算、分類、跨年（見 §5.5c、§5.5e、§5.9）
+    │   ├── budget.js       # 固定／彈性／年度三桶怎麼分、怎麼加總
+    │   ├── categoryAlias.js  # 分類的新舊名稱對照（「概念」），兩個方向都對得到
+    │   ├── categoryIcons.js  # 分類 → 圖示代號、三桶的顏色
+    │   ├── yearConfig.js     # 新的一年設定還沒準備好時，用去年的銜接
+    │   ├── yearMemory.js     # 去年的記憶：濃縮成一份文件，一月才有建議和去年的比較
+    │   ├── useYearBook.js    # 上面兩個檔給 App 用的 hook
+    │   ├── recurring.js      # 固定支出自動入帳
+    │   │   ── 記帳
+    │   ├── quickAdd.js     # 自動分類第 1、2 層與常用建議；gemini.js 是第 3 層（AI 建議）
+    │   ├── meals.js        # 兩個人每一餐有沒有交代
+    │   ├── lock.js         # 開啟保護；pinHash.js 是密碼雜湊（tools/set-pin.mjs 共用）
+    │   │   ── 畫面
     │   ├── pixelWorld.js   # 像素京都的引擎（風景、舞台）；pixelFrames.js 是動作圖上每一格的位置
-    │   ├── uiGlyphs.js     # 點陣符號（15×15 格）；artIcons.js 找彩色小圖
-    │   └── format.js       # 2.0 數字格式（fmt、fmtSigned、pct、short 萬/億）與兩人設定 PEOPLE
+    │   ├── uiGlyphs.js     # 介面符號（15×15 格）
+    │   └── artIcons.js     # 找彩色小圖（22×22 格）
     ├── components/
     │   ├── glass.jsx       # 基礎元件：Num/Money、Vessel（玻璃球）、Tube、Segmented、SheetShell、useGhostExit
     │   ├── pixelScene.jsx  # PixelLife：什麼時候畫風景、畫多淡、舞台什麼時候在；PixelFace 頭像
@@ -301,7 +316,7 @@ setIsModalOpen(false);
 
 ## 6. UI 慣例
 
-- **卡片**：用 `.glass-card`（或 `GLASS_CARD`）；清單用 `Divided`＋`Row`；不要自己拼卡片樣式，也不要再加 Tailwind 的 `border`
+- **卡片**：用 `v2.jsx` 的 `Card`／`Tile`（樣式是 `.glass-card`）；清單用 `Divided`＋`Row`；不要自己拼卡片樣式，也不要再加 Tailwind 的 `border`
   （預設是文字色，會畫出一圈深色框）。
 - **每頁版型**：最上面一張 `Hero` 主卡（`amount` 給數字就會數數；比例條、小統計放進 children）→ `Section` 一段一段往下。
   頁面最外層加 `stagger`。
